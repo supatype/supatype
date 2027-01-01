@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from "vitest"
-import type { BigInt, Email, Int, LocalizedModel, Model, ModelEmails, Optional, RelatedTo, Timestamp, UUID, WithTimestamps } from "../src/index.js"
+import type { BigInt, Decimal, Email, Int, LocalizedModel, Model, ModelEmails, Optional, RelatedTo, Timestamp, UUID, WithTimestamps } from "../src/index.js"
 
 // Every `@ts-expect-error` here is an error an editor must show. `typecheck` fails on one that is not.
 type Person = Model<{ id: UUID }>
@@ -12,6 +12,7 @@ type Fields = {
   paid: boolean
   status: "pending" | "confirmed"
   startsAt: Timestamp
+  price: Decimal<10, 2>
   owner: RelatedTo<Person>
 }
 
@@ -31,6 +32,45 @@ export type Accepted = Model<
     }
   }
 >
+
+export type AcceptedChecks = Model<
+  Fields,
+  {
+    emails: {
+      big: {
+        on: ["update"]
+        when: {
+          guests: { gt: 10; lt: 100 }
+          price: { gt: "99.50" }
+          status: { in: ["pending", "confirmed"]; neq: "pending" }
+          name: { neq: "x"; empty: false }
+          paid: { neq: true }
+          startsAt: { empty: true }
+        }
+        to: "email"
+      }
+      exact: { on: ["create"]; when: { price: 12.5 }; to: "email" }
+    }
+  }
+>
+
+// @ts-expect-error more than a text
+export type TextOrder = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { name: { gt: 1 } } } } }>
+
+// @ts-expect-error a time takes only empty
+export type TimeValue = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { startsAt: { neq: "2027-01-01" } } } } }>
+
+// @ts-expect-error a list with a value outside the choices
+export type WrongChoiceIn = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { status: { in: ["pending", "done"] } } } } }>
+
+// @ts-expect-error a check that does not exist
+export type UnknownCheck = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { guests: { more: 1 } } } } }>
+
+// @ts-expect-error nothing to check
+export type NoCheck = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { guests: {} } } } }>
+
+// @ts-expect-error a relation takes no check
+export type CheckRelation = Model<Fields, { emails: { a: { on: ["create"]; to: "email"; when: { owner: { empty: true } } } } }>
 
 // A string is the only exact way to write a number past what JavaScript holds.
 export type AcceptedBigInt = Model<

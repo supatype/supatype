@@ -114,7 +114,20 @@ const REFUSED: Array<[string, string, string]> = [
   ["a repeated detail", `{ on: ["create"]; to: "email"; details: ["name", "name"] }`, 'names "name" more than once'],
   ["a value of the wrong type", `{ on: ["create"]; to: "email"; when: { guests: "2" } }`, '`emails.confirmed.when.guests` must be a whole number'],
   ["a value outside the enum", `{ on: ["create"]; to: "email"; when: { status: "done" } }`, '`emails.confirmed.when.status` must be one of "pending", "confirmed"'],
-  ["a when on a time", `{ on: ["create"]; to: "email"; when: { startsAt: "2027-01-01" } }`, '`emails.confirmed.when` names "startsAt", which is a datetime field'],
+  ["a when on a time", `{ on: ["create"]; to: "email"; when: { startsAt: "2027-01-01" } }`, "`emails.confirmed.when.startsAt` can only check `empty`, because it is a datetime field"],
+  ["a check on a time", `{ on: ["create"]; to: "email"; when: { startsAt: { neq: "2027-01-01" } } }`, "`emails.confirmed.when.startsAt` can only check `empty`"],
+  ["a check on a relation", `{ on: ["create"]; to: "email"; when: { owner: { empty: true } } }`, '`emails.confirmed.when` names "owner", which is a relation field'],
+  ["an unknown check", `{ on: ["create"]; to: "email"; when: { guests: { more: 1 } } }`, '`emails.confirmed.when.guests` has a check named "more". The checks are neq, gt, lt, in, empty'],
+  ["no check", `{ on: ["create"]; to: "email"; when: { guests: {} } }`, "`emails.confirmed.when.guests` checks nothing"],
+  ["an empty list", `{ on: ["create"]; to: "email"; when: { guests: { in: [] } } }`, "`emails.confirmed.when.guests.in` must be a tuple"],
+  ["a list for one value", `{ on: ["create"]; to: "email"; when: { guests: { neq: [1, 2] } } }`, "`emails.confirmed.when.guests.neq` must be one value"],
+  ["empty with a word", `{ on: ["create"]; to: "email"; when: { guests: { empty: "yes" } } }`, "`emails.confirmed.when.guests.empty` must be true or false"],
+  ["more than on a text", `{ on: ["create"]; to: "email"; when: { name: { gt: 1 } } }`, "`emails.confirmed.when.name` uses `gt` or `lt`, which need a number field"],
+  ["more than a word", `{ on: ["create"]; to: "email"; when: { price: { gt: "lots" } } }`, "`emails.confirmed.when.price` must be a number"],
+  ["a number with too many digits to keep", `{ on: ["create"]; to: "email"; when: { price: { gt: 12345678901234.5678 } } }`, "Put one with more than 15 digits in quotes"],
+  ["a number too large to write out", `{ on: ["create"]; to: "email"; when: { price: { gt: 1e21 } } }`, "Put one with more than 15 digits in quotes"],
+  ["a list with a value outside the enum", `{ on: ["create"]; to: "email"; when: { status: { in: ["pending", "done"] } } }`, '`emails.confirmed.when.status` must be one of "pending", "confirmed"'],
+  ["a list with a type in it", `{ on: ["create"]; to: "email"; when: { name: { in: ["a", string] } } }`, "`emails.confirmed.when` could not be read"],
   ["a daily number of zero", `{ on: ["create"]; to: "email"; perAddressPerDay: 0 }`, "`emails.confirmed.perAddressPerDay` must be a whole number, 1 or more"],
   ["part of an email a day", `{ on: ["create"]; to: "email"; perAddressPerDay: 1.5 }`, "`emails.confirmed.perAddressPerDay` must be a whole number, 1 or more"],
   ["a daily number in words", `{ on: ["create"]; to: "email"; perAddressPerDay: "5" }`, "`emails.confirmed.perAddressPerDay` could not be read; it must be a whole number"],
@@ -124,6 +137,7 @@ const REFUSED: Array<[string, string, string]> = [
 const HIDDEN_REFUSED: Array<[string, string, string]> = [
   ["a restricted detail", `{ on: ["create"]; to: "email"; details: ["secretNote"] }`, '`emails.confirmed.details` names "secretNote", which has a read rule'],
   ["a restricted when", `{ on: ["create"]; to: "email"; when: { secretNote: "x" } }`, '`emails.confirmed.when` names "secretNote", which has a read rule'],
+  ["a restricted check", `{ on: ["create"]; to: "email"; when: { secretNote: { empty: false } } }`, '`emails.confirmed.when` names "secretNote", which has a read rule'],
 ]
 
 describe("refusing what push cannot serve", () => {
@@ -179,6 +193,18 @@ describe("the emails manifest map", () => {
       },
     })
     expect(emailSecretNames(ast)).toEqual(["OWNER_EMAIL"])
+  })
+
+  it("carries every check", () => {
+    const when = `{ guests: { gt: 10; lt: -1 }; price: { gt: "99.50" }; status: { in: ["pending", "confirmed"]; neq: "pending" }; paid: { neq: true }; name: { in: readonly [first: "x"] }; startsAt: { empty: true } }`
+    expect(manifestEmails(extract(schema(one(`{ on: ["update"]; when: ${when}; to: "email" }`))))["booking"]?.["confirmed"]?.when).toEqual({
+      guests: { gt: 10, lt: -1 },
+      price: { gt: "99.50" },
+      status: { in: ["pending", "confirmed"], neq: "pending" },
+      paid: { neq: true },
+      name: { in: ["x"] },
+      startsAt: { empty: true },
+    })
   })
 
   it("is empty for a schema with no declaration and skips malformed AST entries", () => {

@@ -78,13 +78,13 @@ describe("a push of a schema that declares emails", () => {
     return said.join("\n")
   }
 
-  it("says once that nothing sends them yet", () => {
+  it("says once that they are only sent where sending is on", () => {
     const said = preflight({ astVersion: 2, models: [], emails: ["made", "paid"] })
-    expect(said.match(/does not send them yet/g)).toHaveLength(1)
+    expect(said.match(/only where sending is turned on/g)).toHaveLength(1)
     expect(said).toContain("made, paid")
   })
 
   it("says nothing for a schema with none", () => {
-    expect(preflight({ astVersion: 2, models: [] })).not.toContain("send them")
+    expect(preflight({ astVersion: 2, models: [] })).not.toContain("sending is turned on")
   })
 })
