@@ -124,6 +124,15 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-37-0">0.37.0</h2>
+    <p class="pre-release">1 January 2027</p>
+    <ul>
+      <li><strong>Functions use every core.</strong> A busy function starts more copies, up to one busy copy per CPU core of its worker, when memory allows. Waiting calls keep to one copy, and extra copies stop after about a minute without calls or when another function needs the room.</li>
+      <li>Each copy has its own globals and module state. The functions guide explains what that means for counters, rate limiters, caches and database pools.</li>
+      <li>On a stop signal a worker drains in-flight calls before closing isolates, up to <code>SUPATYPE_FUNCTIONS_DRAIN_MS</code> (default 4 s, maximum 60 s; Cloud sets 20 s).</li>
+      <li>Studio shows a hook's refusal message as the error banner on save, publish, unpublish, bulk delete, duplicate and the version history page.</li>
+    </ul>
+
     <h2 id="v0-36-0">0.36.0</h2>
     <p class="pre-release">31 December 2026</p>
     <ul>
