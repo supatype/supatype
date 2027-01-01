@@ -5,8 +5,15 @@
   <link href="https://supatype.com/changelog.xml" rel="self" />
   <link href="https://supatype.com/changelog" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2026-12-31T17:00:00Z</updated>
+  <updated>2027-01-01T00:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
+  <entry>
+    <title>Supatype 0.37.0</title>
+    <link href="https://supatype.com/changelog#v0-37-0" />
+    <id>https://www.supatype.com/changelog.html#v0-37-0</id>
+    <updated>2027-01-01T00:00:00Z</updated>
+    <summary>Functions use every core: a busy function starts more copies when memory allows, and workers drain in-flight calls on stop. Studio shows a hook's refusal message as the error banner.</summary>
+  </entry>
   <entry>
     <title>Supatype 0.36.0</title>
     <link href="https://supatype.com/changelog#v0-36-0" />

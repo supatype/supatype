@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.36.0 (released 2026-12-31). Engine v0.20.3, server v2.39.0, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.37.0 (released 2027-01-01). Engine v0.20.3, server v2.39.0, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9403,7 +9403,7 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.36.0` | The latest release, 2026-12-31. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.37.0` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.20.3` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
 | Server | `v2.39.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
@@ -9521,6 +9521,15 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.37.0
+
+1 January 2027
+
+- **Functions use every core.** A busy function starts more copies, up to one busy copy per CPU core of its worker, when memory allows. Waiting calls keep to one copy, and extra copies stop after about a minute without calls or when another function needs the room.
+- Each copy has its own globals and module state. The functions guide explains what that means for counters, rate limiters, caches and database pools.
+- On a stop signal a worker drains in-flight calls before closing isolates, up to `SUPATYPE_FUNCTIONS_DRAIN_MS` (default 4 s, maximum 60 s; Cloud sets 20 s).
+- Studio shows a hook's refusal message as the error banner on save, publish, unpublish, bulk delete, duplicate and the version history page.
 
 ### 0.36.0
 

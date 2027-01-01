@@ -3,6 +3,19 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.37.0 (2027-01-01)
+
+Ships with schema engine v0.20.3, server v2.39.0 and Postgres 18-20.7.1.
+
+### Features
+
+* **functions:** a busy function starts more copies, up to one busy copy per CPU core of its worker, when memory allows. Calls that only wait keep to one copy, and extra copies stop after about a minute without calls or when another function needs the room. Each copy has its own globals and module state.
+* **functions:** on a stop signal the worker drains in-flight calls before closing isolates, for up to `SUPATYPE_FUNCTIONS_DRAIN_MS` (default 4 s, maximum 60 s; Cloud sets 20 s). The worker reads its container limits from `SUPATYPE_FUNCTIONS_WORKER_CORES` and `SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB`; without them each function keeps one copy.
+
+### Bug Fixes
+
+* **studio:** a hook that refuses a write with a message for the person saving now shows that message as the error banner on save, publish, unpublish, bulk delete, duplicate and the version history page.
+
 ## 0.36.0 (2026-12-31)
 
 Ships with schema engine v0.20.3, server v2.39.0 and Postgres 18-20.7.1.
