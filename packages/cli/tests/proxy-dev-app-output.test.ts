@@ -9,7 +9,7 @@ vi.mock("ink", () => ({
 
 import { startProxyDevApp } from "../src/app/proxy-dev-app.js"
 import { beginDevSession, endDevSession, type DevSession } from "../src/dev-session.js"
-import { LineBuffer, type ProcessManager, type SupervisionOptions } from "../src/process-manager.js"
+import { FAST_CRASH_LIMIT, LineBuffer, type ProcessManager, type SupervisionOptions } from "../src/process-manager.js"
 import { projectConfig } from "./support/project-config.js"
 
 /**
@@ -92,16 +92,14 @@ describe("startProxyDevApp() output in the dashboard", () => {
 
   it("shows a crashing app's error on every restart, not only the first", async () => {
     const lines = appPane(beginDevSession("tui"))
-    // The restart wait is shortened, so the test spends its time on starting node and not on the
-    // supervisor's one-second backoff, which on a loaded machine left too little of the budget for
-    // three starts. The wait below is only the cap on a failure: it ends when the second error shows.
-    startApp(CRASHING_APP, { initialBackoffMs: 10 })
+    // Left to crash until the supervisor gives up, so nothing is running when the test ends. Stopped
+    // while it restarted every few milliseconds, the stop could land as npm was starting node and miss
+    // it, and that node held the folder past the whole cleanup wait (Windows CI, 2027-01-01: EBUSY).
+    startApp(CRASHING_APP, { initialBackoffMs: 10, fastCrashMs: 60_000, giveUpWaitMs: 10 })
+    await vi.waitUntil(() => lines().some((l) => l.includes("not restarting it")), SLOW)
+    // Waited for, not counted at once: a run's exit can be reported before the last of its output is read.
     const errors = () => lines().filter((l) => l === "✗ boom: cannot find module").length
-    // Waited for, not counted after a restart: a run's exit can be reported before the last of its
-    // output is read. Shown only once, the error never reaches two and the wait times out.
-    await vi.waitUntil(() => errors() >= 2, SLOW)
-    await manager?.stop()
-    expect(errors()).toBeGreaterThanOrEqual(2)
+    await vi.waitUntil(() => errors() === FAST_CRASH_LIMIT, UNTIL)
   }, 60_000)
 })
 

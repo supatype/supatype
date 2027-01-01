@@ -6,6 +6,7 @@
 import type { AuthUserOnDelete, FieldValidation } from "@supatype/types"
 import type { ChildOperation, ManifestMcpTool } from "@supatype/shared"
 import type { RenameJournalEntry } from "./rename-journal.js"
+import { declaredEmailNames } from "./model-emails.js"
 
 // Re-exported so consumers of these AST types need no second import for the one field that is
 // declared elsewhere: the bound contract lives beside the modifiers that compile into it.
@@ -250,6 +251,19 @@ export interface ModelWebhookAst {
 /** The `webhooks` declaration on a model, keyed by project-unique webhook name. */
 export type ModelWebhooksAst = Record<string, ModelWebhookAst>
 
+/** One declared email as it reaches the AST. See `ModelMeta.emails`. */
+export interface ModelEmailAst {
+  on: Array<"create" | "update">
+  /** An Email field name, or `env(NAME)`. */
+  to: string
+  when?: Record<string, string | number | boolean>
+  details?: string[]
+  privateDetails?: string[]
+}
+
+/** The `emails` declaration on a model, keyed by project-unique email name. */
+export type ModelEmailsAst = Record<string, ModelEmailAst>
+
 /**
  * The `mcp` declaration as it reaches the AST: what the app MCP exposes of the model. See
  * `ModelMeta.mcp` in `@supatype/types`. Like `cache`, it travels to the server on the route
@@ -329,6 +343,8 @@ export interface ModelAstV2 {
       site?: ModelSiteAst
       /** The `webhooks` declaration. Travels as the manifest's `webhooks` map. */
       webhooks?: ModelWebhooksAst
+      /** The `emails` declaration. Travels as the manifest's `emails` map. */
+      emails?: ModelEmailsAst
       /** The `HasMany` relations written together with the model, keyed by the relation field. */
       children?: Record<string, ModelMcpChildAst>
     }
@@ -453,6 +469,8 @@ export interface FeaturePackageAst {
 export interface ExtractedSchemaAstV2 {
   astVersion: typeof AST_VERSION
   models: ModelAstV2[]
+  /** Every declared email name, sorted. Left out when there are none. The engine reads this. */
+  emails?: string[]
   /**
    * The project's rename journal (`supatype/renames.json`), which the engine reads as declared
    * renames. Attached by `loadSchemaAst`, absent when the journal is empty.
@@ -739,6 +757,7 @@ export function emitModel(
   children?: Record<string, ModelMcpChildAst> | undefined,
   site?: ModelSiteAst | undefined,
   webhooks?: ModelWebhooksAst | undefined,
+  emails?: ModelEmailsAst | undefined,
 ): ModelAstV2 {
   return {
     name,
@@ -779,6 +798,8 @@ export function emitModel(
         ...(site !== undefined && { site }),
         // Outbound webhook declarations travel the same way: the manifest's `webhooks`.
         ...(webhooks !== undefined && { webhooks }),
+        // Email declarations travel the same way: the manifest's `emails`.
+        ...(emails !== undefined && { emails }),
         // Children sit beside `mcp` and travel the same way: the manifest's `models` map, and the
         // `mcp_app` map for a model whose `mcp.children` is true. The engine drops the key.
         ...(children !== undefined && Object.keys(children).length > 0 && { children }),
@@ -801,9 +822,12 @@ export function emitSchema(
     defaultLocale?: string
   },
 ): ExtractedSchemaAstV2 {
+  // The names alone, for the engine: it makes the `email` schema while there is one.
+  const emails = declaredEmailNames(models)
   return {
     astVersion: AST_VERSION,
     models,
+    ...(emails.length > 0 && { emails }),
     ...(extras?.storageBuckets !== undefined &&
       extras.storageBuckets.length > 0 && { storageBuckets: extras.storageBuckets }),
     ...(extras?.channels !== undefined && extras.channels.length > 0 && { channels: extras.channels }),

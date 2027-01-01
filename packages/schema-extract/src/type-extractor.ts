@@ -17,9 +17,16 @@ import { assertSiteIsServable, SITE_KEYS, type ParsedModelSite } from "./model-s
 import {
   assertWebhookNamesAreUnique,
   assertWebhooksAreServable,
-  type ParsedModelWebhooks,
   type ParsedModelWebhook,
 } from "./model-webhooks.js"
+import {
+  assertEmailFieldsAreServable,
+  assertEmailsAreDeclared,
+  isEmailKey,
+  type EmailKey,
+  type EmailValue,
+  type ParsedModelEmail,
+} from "./model-emails.js"
 import { assertVersionIncludesAreServable } from "./model-versions-include.js"
 import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
@@ -60,6 +67,7 @@ import {
   type ModelErasureAst,
   type ModelSiteAst,
   type ModelWebhooksAst,
+  type ModelEmailsAst,
   type ModelMcpAst,
   type ModelMcpChildAst,
   type ParsedField,
@@ -234,6 +242,7 @@ export function extractSchemaAstFromSources(
         children,
         site,
         webhooks,
+        emails,
       } =
         parseModelMeta(
         metaArg,
@@ -264,6 +273,7 @@ export function extractSchemaAstFromSources(
           children,
           site,
           webhooks,
+          emails,
         ),
       )
     }
@@ -279,6 +289,7 @@ export function extractSchemaAstFromSources(
   assertToolPrefixesAreUnique({ models })
   assertWebhookNamesAreUnique({ models })
   assertWriteRulesAreServable({ models })
+  assertEmailFieldsAreServable({ models })
   assertChildrenAreServable({ models })
   assertVersionIncludesAreServable({ models })
   const mcpTools = buildMcpTools(
@@ -2653,6 +2664,7 @@ function parseModelMeta(
   children: Record<string, ModelMcpChildAst> | undefined
   site: ModelSiteAst | undefined
   webhooks: ModelWebhooksAst | undefined
+  emails: ModelEmailsAst | undefined
 } {
   const literal = parseMetaLiteral(metaArg, sourceFile, resolveCtx, modelName)
   const singleton = literal.singleton === true
@@ -2716,7 +2728,11 @@ function parseModelMeta(
     erasure: assertErasureIsServable(parseModelErasure(metaArg), { name: modelName, fields, options }),
     children: resolved.children,
     site: assertSiteIsServable(parseModelSite(metaArg), { name: modelName, fields, options }),
-    webhooks: assertWebhooksAreServable(parseModelWebhooks(metaArg), modelName),
+    webhooks: assertWebhooksAreServable(parseNamedBlock(metaArg, "webhooks", parseWebhookEntry), modelName),
+    emails: assertEmailsAreDeclared(
+      parseNamedBlock(metaArg, "emails", (node) => parseEmailEntry(node, sourceFile)),
+      modelName,
+    ),
   }
 }
 
@@ -5052,30 +5068,75 @@ function parseWebhookEntry(node: ts.TypeNode): ParsedModelWebhook {
   return entry
 }
 
-/**
- * Parse `webhooks: { name: { on, url, secret } }` off a model's meta argument as written. Undefined
- * when the model wrote no block. A block or entry that cannot be read is recorded so
- * `assertWebhooksAreServable` refuses it by name.
- */
-function parseModelWebhooks(metaArg: ts.TypeNode | undefined): ParsedModelWebhooks | undefined {
+/** The `key: { name: entry }` block of a model's meta as written. Undefined when the model wrote none. */
+function parseNamedBlock<TEntry>(
+  metaArg: ts.TypeNode | undefined,
+  key: string,
+  parseEntry: (node: ts.TypeNode) => TEntry,
+): { entries?: Record<string, TEntry>; unreadable?: string[] } | undefined {
   if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return undefined
-  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === "webhooks")
+  const prop = metaArg.members.find((member) => ts.isPropertySignature(member) && getPropertyName(member.name) === key)
   if (!prop || !ts.isPropertySignature(prop)) return undefined
-  if (!prop.type || !ts.isTypeLiteralNode(prop.type)) return { unreadable: ["webhooks"] }
-  const parsed: ParsedModelWebhooks = { entries: {} }
+  if (!prop.type || !ts.isTypeLiteralNode(prop.type)) return { unreadable: [key] }
+  const entries: Record<string, TEntry> = {}
+  const unreadable: string[] = []
   for (const member of prop.type.members) {
     if (!ts.isPropertySignature(member) || !member.name || !member.type) {
-      parsed.unreadable = [...(parsed.unreadable ?? []), "(member)"]
+      unreadable.push("(member)")
       continue
     }
     const name = getPropertyName(member.name)
-    if (name === null) {
-      parsed.unreadable = [...(parsed.unreadable ?? []), member.name.getText()]
-      continue
-    }
-    parsed.entries![name] = parseWebhookEntry(member.type)
+    if (name === null) unreadable.push(member.name.getText())
+    else entries[name] = parseEntry(member.type)
   }
-  return parsed
+  return { entries, ...(unreadable.length > 0 && { unreadable }) }
+}
+
+// ─── emails declaration ──────────────────────────────────────────────────────
+
+/** `when: { field: literal }` as written, or null when any part of it is not a literal. */
+function literalRecord(node: ts.TypeNode, sourceFile: ts.SourceFile): Record<string, EmailValue> | null {
+  if (!ts.isTypeLiteralNode(node)) return null
+  const out: Array<[string, EmailValue]> = []
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.type) return null
+    const key = getPropertyName(member.name)
+    const value = parseDefaultLiteral(member.type, sourceFile)
+    if (key === null || value === undefined || value === null) return null
+    out.push([key, value])
+  }
+  return Object.fromEntries(out)
+}
+
+/** Read one setting into `entry`. False when what was written is not what the setting takes. */
+function readEmailSetting(entry: ParsedModelEmail, key: EmailKey, node: ts.TypeNode, sourceFile: ts.SourceFile): boolean {
+  if (key === "to") {
+    const to = literalStringType(node)
+    if (to !== null) entry.to = to
+    return to !== null
+  }
+  if (key === "when") {
+    const when = literalRecord(node, sourceFile)
+    if (when !== null) entry.when = when
+    return when !== null
+  }
+  const names = stringTuple(node)
+  if (names !== null) entry[key] = names
+  return names !== null
+}
+
+function parseEmailEntry(node: ts.TypeNode, sourceFile: ts.SourceFile): ParsedModelEmail {
+  if (!ts.isTypeLiteralNode(node)) return { unreadable: ["on"] }
+  const entry: ParsedModelEmail = {}
+  const unreadable: string[] = []
+  const unknown: string[] = []
+  for (const member of node.members) {
+    const key = ts.isPropertySignature(member) && member.name ? getPropertyName(member.name) : null
+    if (key === null || !ts.isPropertySignature(member)) unreadable.push("(member)")
+    else if (!isEmailKey(key)) unknown.push(key)
+    else if (!member.type || !readEmailSetting(entry, key, member.type, sourceFile)) unreadable.push(key)
+  }
+  return { ...entry, ...(unreadable.length > 0 && { unreadable }), ...(unknown.length > 0 && { unknown }) }
 }
 
 // ─── erasure declaration (generic integrations, S10) ─────────────────────────
