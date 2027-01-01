@@ -12,6 +12,7 @@ import { watch as fsWatch, existsSync, statSync } from "node:fs"
 import { join, basename, dirname } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { debounce } from "./debounce.js"
+import { clearPendingReload } from "./feature-handlers.js"
 import { hooksPathFromProject, preferredFunctionsPathFromProject, type SupatypeProjectConfig } from "./project-config.js"
 import { runDockerCompose } from "./self-host-compose.js"
 
@@ -171,6 +172,7 @@ export async function restartComposeFunctionsWorker(
     )
     return
   }
+  clearPendingReload(target.cwd)
   if (await waitForWorkerHealth(target, deps)) {
     console.log("[supatype] Functions worker restarted; it serves the saved code.")
     return

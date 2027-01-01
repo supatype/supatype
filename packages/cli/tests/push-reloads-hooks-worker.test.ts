@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { writeAppliedAstArtifacts } from "../src/applied-ast-artifacts.js"
-import { reloadHooksWorker } from "../src/hooks-worker-reload.js"
+import { finishDirectApply, reloadHooksWorker, removeLeftoverWorker } from "../src/hooks-worker-reload.js"
 import type { ComposeWorkerTarget } from "../src/dev-functions-watch.js"
 import { projectConfig } from "./support/project-config.js"
 
@@ -43,6 +43,13 @@ describe("a push that writes the hooks module", () => {
   })
 })
 
+describe("a command that applied the schema without a push (deploy --local, reset)", () => {
+  it("writes the hooks module the schema's hooks load", async () => {
+    await finishDirectApply(cwd, config, AST, "postgres://someone@db.example.test:5439/elsewhere")
+    expect(existsSync(join(cwd, "hooks", "_supatype", "hooks.ts"))).toBe(true)
+  })
+})
+
 const TOOLS_AST = {
   astVersion: 2,
   models: [],
@@ -73,6 +80,29 @@ describe("a push that writes the MCP tools module", () => {
 })
 
 const stack = { baseUrl: "http://127.0.0.1:18475", anonKey: "anon" }
+
+describe("removeLeftoverWorker", () => {
+  const pending = () => join(cwd, ".supatype", "feature-handlers-pending")
+  beforeEach(() => {
+    mkdirSync(join(cwd, ".supatype"), { recursive: true })
+    writeFileSync(pending(), "")
+  })
+
+  it("removes only the worker, and remembers that the next one is up to date", async () => {
+    const ran: string[][] = []
+    await removeLeftoverWorker({ composePath: "compose.yml", cwd, project: "acme" }, async (_path, args) => {
+      ran.push(args)
+      return 0
+    })
+    expect(ran).toEqual([["rm", "--stop", "--force", "functions-worker"]])
+    expect(existsSync(pending())).toBe(false)
+  })
+
+  it("still asks for a restart when the worker could not be removed", async () => {
+    await removeLeftoverWorker({ composePath: "compose.yml", cwd, project: "acme" }, async () => 1)
+    expect(existsSync(pending())).toBe(true)
+  })
+})
 
 describe("reloadHooksWorker", () => {
   it("restarts the stack's worker when the hooks module changed", async () => {

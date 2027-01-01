@@ -3,6 +3,8 @@ import { withPublishing } from "../model-versioning.js"
 import type { Command } from "commander"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { syncFeatureHandlers } from "../feature-handlers.js"
+import { finishDirectApply } from "../hooks-worker-reload.js"
 import { resetQuestion, resetSchema, reseed } from "../schema-reset.js"
 import { loadConfig, loadSchemaAst } from "../config.js"
 import { projectRootFromConfig, schemaPathFromProject } from "../project-config.js"
@@ -274,7 +276,11 @@ export function registerMigrate(program: Command): void {
         engine: await stackEngine(cwd, config, opts.connection, dsn),
         connection: opts.connection,
       }
-      await resetSchema(target, withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config))
+      const ast = withPublishing(loadSchemaAst(schemaPathFromProject(config, cwd), cwd), config)
+      for (const line of syncFeatureHandlers(cwd, config, ast)) info(line)
+      await resetSchema(target, ast)
+      // Before the seeds, whose rows go through the hooks.
+      await finishDirectApply(cwd, config, ast, dsn)
       const code = opts.seed ? await reseed(target) : 0
       if (code !== 0) process.exit(code)
     })

@@ -43,6 +43,7 @@ const npmPackages = [
   "svelte",
   "vue",
   "visual-editor",
+  "stripe",
   "cli",
 ]
 

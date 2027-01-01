@@ -10,6 +10,7 @@ import {
   validateProjectConfig as validateConfig,
 } from "@supatype/schema-extract/project-config-validate"
 import type { SupatypeProjectConfig } from "@supatype/schema-extract/project-config-types"
+import { featureServiceRoles } from "./feature-grants.js"
 import { warn } from "./ui/messages.js"
 
 export type { RealtimeConfig, SupatypeProjectConfig } from "@supatype/schema-extract/project-config-types"
@@ -248,17 +249,19 @@ export function resolveRuntimeProvider(cfg: SupatypeProjectConfig): "native" | "
 /**
  * Routes entitled to the service-role key, as the worker's env expects them.
  *
- * Resolved here rather than in the compose template so there is one definition of the format.
+ * Resolved here rather than in the compose template so there is one definition of the format. The
+ * config's own list, and the functions an installed feature package vouches for (feature-grants.ts).
  *
- * This does **not** check that the names exist, it cannot, since it has only the config. An earlier
+ * This does **not** check that the names in the config exist. An earlier
  * version of this comment claimed a typo was "visible in one place rather than silently granting
  * nothing", which was false: nothing read the list except the two callers that turn it into an env var.
  * `checkServiceRoleRoutes` in `service-role-check.ts` is what actually resolves the names, and `push`
  * refuses on it.
  */
-export function serviceRoleRoutes(cfg: SupatypeProjectConfig): string[] {
-  const declared = cfg.functions?.serviceRole ?? []
-  return [...declared].map((entry) => entry.trim()).filter((entry) => entry.length > 0).sort()
+export function serviceRoleRoutes(cfg: SupatypeProjectConfig, cwd: string): string[] {
+  const declared = (cfg.functions?.serviceRole ?? []).map((entry) => entry.trim()).filter((entry) => entry.length > 0)
+  const granted = featureServiceRoles(schemaPathFromProject(cfg, cwd), preferredFunctionsPathFromProject(cfg, cwd))
+  return [...new Set([...declared, ...granted])].sort()
 }
 
 /** Kong gateway port when `provider: docker` (self-host compose dev). */

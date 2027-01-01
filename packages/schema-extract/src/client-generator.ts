@@ -30,7 +30,7 @@ import {
   resolveTableName,
   type AstModel,
 } from "./augmentation-generator.js"
-import { astModels, isNonEmptyObject, objectAt, primaryKeyColumns } from "./ast-read.js"
+import { astModels, featurePackagesOf, isNonEmptyObject, objectAt, primaryKeyColumns } from "./ast-read.js"
 import { primaryKeyOf } from "./hook-columns.js"
 import { childEntries } from "./mcp-app-manifest.js"
 import { keepsDrafts } from "./model-versioning.js"
@@ -81,6 +81,8 @@ export function generateProjectClient(ast: unknown, importPath = "./supatype/gen
     "// nothing about this project.",
     "",
     'import { registerDraftModels, registerFieldKinds, registerHookedTables, registerModelKeys } from "@supatype/client"',
+    // Each adds its own methods to the client, such as `supatype.stripe`, and their types.
+    ...featurePackagesOf(safe).map(({ name }) => `import "${name}/client"`),
     "",
     augmentationBody(augmentation),
     "",

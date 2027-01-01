@@ -19,7 +19,7 @@ import { STOP_SIGNALS } from "../stop-signals.js"
 import { sayTargetWarning } from "../target-warning.js"
 import { resolveProjectApiUrl } from "../resolve-api-url.js"
 import { requireLocalStackApi } from "../local-stack-guard.js"
-import { loadConfig, rethrowIfConfigBroken } from "../config.js"
+import { hasProjectConfig, loadConfig, rethrowIfConfigBroken } from "../config.js"
 import { ensureBinary } from "../ensure-binary.js"
 import {
   FUNCTIONS_SERVE_PORT,
@@ -28,6 +28,7 @@ import {
   preferredFunctionsPathFromProject,
   serviceRoleRoutes,
 } from "../project-config.js"
+import { syncFeatureHandlers } from "../feature-handlers.js"
 import { discoverFunctionsOrExit, functionNameProblem, type DiscoveredFunctionRoute } from "../functions-discovery.js"
 import {
   functionsServeDenoArgs,
@@ -289,6 +290,7 @@ function discoverFunctions(cwd: string): DiscoveredFunctionRoute[] {
 
 async function serve(cwd: string, opts: { port: string; host: string; envFile: string }): Promise<void> {
   const config = loadConfig(cwd)
+  for (const line of syncFeatureHandlers(cwd, config)) info(line)
   const functionsDir = resolveFunctionsDir(cwd, "read")
   listServeFunctions(cwd, functionsDir)
   const project: FunctionsWorkerProject = { cwd, config, functionsDir, keyPath: writeServeKeyFile(cwd) }
@@ -427,7 +429,16 @@ interface DeployOptions {
   forceOverMcp?: boolean
 }
 
+/** Writes what the schema's packages bring. A folder of functions with no project around it has none. */
+function syncPackageFunctions(cwd: string): void {
+  if (!hasProjectConfig(cwd)) return
+  for (const line of syncFeatureHandlers(cwd, loadConfig(cwd))) info(line)
+}
+
 async function deploy(cwd: string, opts: DeployOptions): Promise<void> {
+  // Names are checked first: one that cannot be deployed is the first thing to hear about.
+  discoverFunctions(cwd)
+  syncPackageFunctions(cwd)
   const allFns = discoverFunctions(cwd)
   const fns = opts.only
     ? allFns.filter(f => f.name === opts.only)
@@ -619,7 +630,7 @@ function finishDeploy(total: number, failed: readonly string[]): void {
  */
 export function serviceRoleRoutesFor(cwd: string): string[] | undefined {
   try {
-    return serviceRoleRoutes(loadConfig(cwd))
+    return serviceRoleRoutes(loadConfig(cwd), cwd)
   } catch (err) {
     rethrowIfConfigBroken(err)
     return undefined

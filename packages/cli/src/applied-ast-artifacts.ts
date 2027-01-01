@@ -7,6 +7,7 @@
  * dev and `push` worded the same manifest write two ways.
  */
 import type { ManifestMaps } from "@supatype/shared"
+import { removeStaleFeatureHandlers } from "./feature-handlers.js"
 import { refreshFunctionsContext } from "./functions-context-refresh.js"
 import { syncRowCacheEnv } from "./model-cache.js"
 import { PUBLIC_ENV_WRITTEN, syncManifestPublicEnv } from "./build-public-env.js"
@@ -20,8 +21,8 @@ export interface AppliedAstArtifacts {
   /** The row cache `.env` now asks for, when that changed; the caller says what it takes. */
   rowCache: "on" | "off" | null
   /**
-   * Whether the hook or MCP tool handler types file was created or changed. The functions worker
-   * loads both once, when it starts, so a running one has not seen the change.
+   * Whether the hook or MCP tool handler types file was created or changed, or a feature package's
+   * handler was removed. The functions worker loads them once, when it starts, so a running one has not seen the change.
    */
   workerModulesWritten: boolean
 }
@@ -40,7 +41,8 @@ export function writeAppliedAstArtifacts(
   ast: unknown,
   { rowCacheEnv, syncPublicEnv = true, maps }: { rowCacheEnv: boolean; syncPublicEnv?: boolean; maps?: ManifestMaps },
 ): AppliedAstArtifacts {
-  const lines: string[] = []
+  const removed = removeStaleFeatureHandlers(cwd, config, ast)
+  const lines = [...removed]
   // Independent of `output`: a project with hooks needs its handler types whether or not it asked
   // for client types, and the module is written next to the functions that import it.
   const hooksModule = writeHooksModule(cwd, hooksPathFromProject(config, cwd), ast)
@@ -56,5 +58,5 @@ export function writeAppliedAstArtifacts(
   // without a restart.
   if (syncManifestHooks(cwd, ast, config, maps)) lines.push(HOOK_MAPS_WRITTEN)
   if (syncPublicEnv && syncManifestPublicEnv(cwd, config)) lines.push(PUBLIC_ENV_WRITTEN)
-  return { lines, rowCache: rowCacheEnv ? syncRowCacheEnv(cwd, ast) : null, workerModulesWritten: hooksModule !== null || toolsModule !== null }
+  return { lines, rowCache: rowCacheEnv ? syncRowCacheEnv(cwd, ast) : null, workerModulesWritten: removed.length > 0 || hooksModule !== null || toolsModule !== null }
 }

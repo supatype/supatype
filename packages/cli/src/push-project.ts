@@ -12,6 +12,7 @@
  */
 import type { ProjectDiff } from "./commands/diff.js"
 import { diffProject, silentStep } from "./commands/diff.js"
+import { syncFeatureHandlers } from "./feature-handlers.js"
 import { assertPushPreflight, checkHooksQuietly, databaseGaps, finishAppliedPush, pushAst, pushConfig, pushRoute } from "./commands/push.js"
 import { assertCloudAuthSettings } from "./auth-settings-push.js"
 import type { DiffResult } from "./engine-client.js"
@@ -260,7 +261,10 @@ function throwPreflight(message: string, hints: string[]): never {
 /** The checks `supatype push` makes of the project, then the diff, with every step silent. */
 async function readDiff(cwd: string, opts: { env?: string }): Promise<PlannedPush> {
   const config = pushConfig(cwd, {})
-  assertPushPreflight(cwd, config, pushAst(cwd, config), throwPreflight)
+  const ast = pushAst(cwd, config)
+  // The checks look for them on disk, so they are written even when the push is then refused.
+  syncFeatureHandlers(cwd, config, ast)
+  assertPushPreflight(cwd, config, ast, throwPreflight)
   const route = pushRoute(cwd, config, opts)
   const history = route.kind === "target" ? await readPushHistory(config, route.target) : undefined
   return { ...(await diffProject(cwd, opts, silentStep)), ...(history !== undefined && { history }) }

@@ -443,6 +443,13 @@ export interface EngineMcpToolAst {
   sql: string
 }
 
+/** An installed package the schema takes models from (feature-packages.ts). */
+export interface FeaturePackageAst {
+  name: string
+  /** The installed version, so an update counts as a change to the schema. */
+  version: string
+}
+
 export interface ExtractedSchemaAstV2 {
   astVersion: typeof AST_VERSION
   models: ModelAstV2[]
@@ -463,6 +470,11 @@ export interface ExtractedSchemaAstV2 {
    * the handler types and the reports; the engine ignores the key.
    */
   mcpTools?: ManifestMcpTool[]
+  /**
+   * The feature packages the schema imports, absent when it imports none. Read by the generated client
+   * and by what writes their hooks and functions; the engine ignores the key.
+   */
+  featurePackages?: FeaturePackageAst[]
   /**
    * The SQL tools, as the engine reads them: it creates `supatype_mcp.<name>` from each. Absent when
    * the schema declares none, which an engine without the `mcp_sql_tools` capability never sees.

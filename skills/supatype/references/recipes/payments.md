@@ -1,8 +1,14 @@
 # Payments
 
-There is no built-in payments feature. Use the provider's hosted checkout page, created by a
-function, so no card details touch the app. Ask the person to set `STRIPE_SECRET_KEY`. Keep the
-price on the server: a price sent by the browser can be changed.
+On a project run with the `supatype` CLI, use the `@supatype/stripe` package. It brings the product,
+price and payment tables, checkout, a billing page and the signed webhook, so access rules can unlock
+things for people who paid. Follow `node_modules/@supatype/stripe/README.md` after
+`npm install @supatype/stripe`.
+
+A Supatype Cloud project changed through the MCP or an app builder cannot use the package yet. There,
+use the provider's hosted checkout page, created by a function, so no card details touch the app. Ask
+the person to set `STRIPE_SECRET_KEY`. Keep the price on the server: a price sent by the browser can
+be changed.
 
 `supatype/functions/checkout/index.ts`:
 

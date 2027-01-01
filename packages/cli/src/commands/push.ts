@@ -15,6 +15,7 @@ import { deployMapsOf } from "@supatype/schema-extract/manifest-maps"
 import { projectEnvironment } from "../env-file.js"
 import { rowCacheChangeNote } from "../model-cache.js"
 import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
+import { syncFeatureHandlers } from "../feature-handlers.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
@@ -173,6 +174,8 @@ export function registerPush(program: Command): void {
       requireLocalStack(cwd, config, "push", { connection: opts.connection, direct: opts.direct === true || opts.local === true })
       const pgSchema = schemaPgSchema(cwd)
       const ast = pushAst(cwd, config)
+      // Before the checks below, which look for the handlers on disk. A dry run writes them too.
+      for (const line of syncFeatureHandlers(cwd, config, ast)) info(line)
       const maps = assertPushPreflight(cwd, config, ast, fatalError)
 
       const run: PushRun = {
