@@ -13,6 +13,8 @@ import { targetHookSupport, type DeployTarget } from "./resolve-target.js"
 import { loadConfig } from "./config.js"
 import { hooksPathFromProject, projectRootFromConfig, schemaPathFromProject } from "./project-config.js"
 import { changedHookNames, isHookSources, type SourceBundle } from "./hook-sources.js"
+import { buildIntegrationMaps } from "./integrations/deploy-maps.js"
+import { integrationHandlerNames } from "./integrations/handler-names.js"
 import { readHookUpload } from "./hook-upload.js"
 
 /** `GET /projects/:ref/schema/last-push`: where the environment's last schema push came from. */
@@ -81,9 +83,10 @@ async function deployedHooks(ask: AskProject): Promise<SourceBundle[]> {
 
 /** The handlers this checkout's push would deploy, as the target takes them. */
 async function localHooks(cwd: string, target: DeployTarget, ast: unknown): Promise<SourceBundle[]> {
-  const hooksDir = hooksPathFromProject(loadConfig(cwd), cwd)
+  const config = loadConfig(cwd)
   const support = await targetHookSupport(target)
-  return readHookUpload(cwd, hooksDir, ast, support.files)?.handlers ?? []
+  const named = integrationHandlerNames(buildIntegrationMaps(cwd, config, ast).maps)
+  return readHookUpload(cwd, hooksPathFromProject(config, cwd), ast, support.files, named)?.handlers ?? []
 }
 
 /** Why the push must stop over hook code, or undefined. A comparison that cannot be made stops it too, since it cannot be shown safe. */

@@ -1,0 +1,70 @@
+{
+  "name": "@supatype/stripe",
+  "version": "0.7.0",
+  "license": "MIT",
+  "description": "Take Stripe payments in a Supatype project: products and prices edited in Studio, checkout, billing page and payment records",
+  "homepage": "https://supatype.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/supatype/supatype.git",
+    "directory": "packages/stripe"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    },
+    "./schema": {
+      "types": "./schema/index.ts",
+      "import": "./schema/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "starters",
+    "LICENSE"
+  ],
+  "keywords": [
+    "supatype",
+    "stripe",
+    "payments"
+  ],
+  "supatype": {
+    "feature": 1,
+    "schema": "./schema/index.ts",
+    "hooks": "./dist/hooks",
+    "functions": "./dist/functions",
+    "starters": "./starters/hooks",
+    "serviceRole": ["stripe-checkout", "stripe-portal"],
+    "integrations": "./dist/integrations.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest run --maxWorkers=50%",
+    "clean": "rm -rf dist *.tsbuildinfo"
+  },
+  "peerDependencies": {
+    "@supatype/cli": "workspace:*",
+    "@supatype/client": "workspace:*",
+    "@supatype/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@supatype/cli": "workspace:*",
+    "@supatype/client": "workspace:*",
+    "@supatype/types": "workspace:*",
+    "@types/node": "^22",
+    "esbuild": "^0.25.12",
+    "typescript": "^5",
+    "vitest": "^4.0.18"
+  }
+}

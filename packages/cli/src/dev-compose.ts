@@ -12,7 +12,7 @@ import { printExposureChanges, readPushedMcpApp } from "./mcp-app-report.js"
 import { postApplyFailed } from "./post-apply.js"
 import { FRONTEND_URL_KEYS, frontendEnv, writeFrontendEnv } from "./frontend-env.js"
 import { withPublishing } from "./model-versioning.js"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { askDocker, askDockerSync, DOCKER_EXEC_TIMEOUT_MS, DOCKER_QUERY_TIMEOUT_MS } from "./docker-exec.js"
 import { appPanelLinks, startProxyDevApp } from "./app/proxy-dev-app.js"
@@ -27,13 +27,15 @@ import {
   resolveRuntimeProvider,
   schemaPathFromProject,
   selfHostTlsEnabled,
+  serviceRoleRoutes,
   usesExternalDatabase,
   type SupatypeProjectConfig,
 } from "./project-config.js"
+import { syncFeatureHandlers, writeFeatureHandlersOrWarn } from "./feature-handlers.js"
 import { assertMcpToolFunctions } from "./mcp-tools.js"
 import { rowCacheChangeNote } from "./model-cache.js"
 import { writeAppliedAstArtifacts } from "./applied-ast-artifacts.js"
-import { reloadHooksWorker } from "./hooks-worker-reload.js"
+import { reloadHooksWorker, removeLeftoverWorker } from "./hooks-worker-reload.js"
 import { anonKeyEnvUpdates } from "./commands/keys.js"
 import { devApiKeys } from "./dev-api-keys.js"
 import { warnUrlUnsafeComposePasswords } from "./url-safe-passwords.js"
@@ -137,7 +139,7 @@ import {
   type FeatureNeed,
 } from "./engine-ownership-gate.js"
 import { devPushConsentingToDrift } from "./drift-consent.js"
-import { capabilitiesCache, rememberCapabilitiesSync, type CapabilitiesCache } from "@supatype/shared"
+import { SERVICE_ROLE_ROUTES_FILE, capabilitiesCache, rememberCapabilitiesSync, type CapabilitiesCache } from "@supatype/shared"
 import {
   ProjectDatabaseMissingError,
   projectDatabaseState,
@@ -985,6 +987,7 @@ export async function runComposeSchemaPush(
 ): Promise<boolean> {
   const { ast, astJson } = readSchemaToPush(schemaPath, cwd, config)
   _lastReadAst = astJson
+  await syncDevFeatureHandlers(cwd, config, composeProject, ast)
   // Before the skip below: the schema-engine container reads the AST through its bind mount.
   writeSchemaAstFile(cwd, astJson)
   // Skipped only while nothing has failed since the last push applied. Putting a refused change
@@ -1009,7 +1012,8 @@ export async function runComposeSchemaPush(
   _lastPushedAst = astJson
   _lastFailedAst = null
   if (astRelatesToAuthUsers(ast)) await grantAuthSchemaAccess(paths, cwd, composeProject)
-  return refreshSchemaArtifacts(cwd, config, ast)
+  // Applying can take handlers away, and a name that is free again must not keep its key.
+  return followingServiceRoleGrants(cwd, config, composeProject, () => refreshSchemaArtifacts(cwd, config, ast))
 }
 
 /**
@@ -1143,6 +1147,40 @@ async function runComposeSchemaPushQueued(
     await followRecordedTier(cwd, config, { recreate: true })
   } finally {
     _composePushInFlight = false
+  }
+}
+
+/**
+ * The feature packages' handlers, before the schema that needs them is applied. dev's own watch
+ * restarts the worker when they change.
+ */
+async function syncDevFeatureHandlers(cwd: string, config: SupatypeProjectConfig, project: string, ast: unknown): Promise<void> {
+  await followingServiceRoleGrants(cwd, config, project, () => {
+    for (const line of syncFeatureHandlers(cwd, config, ast)) console.log(`[supatype] ${line}`)
+  })
+}
+
+/**
+ * Runs `change`, which writes or removes handlers, and creates the worker again when that changed which
+ * functions get the service role key: compose passes that list when it creates the worker.
+ */
+async function followingServiceRoleGrants<T>(
+  cwd: string,
+  config: SupatypeProjectConfig,
+  project: string,
+  change: () => T | Promise<T>,
+): Promise<T> {
+  const before = serviceRoleRoutes(config, cwd).join(",")
+  const result = await change()
+  if (serviceRoleRoutes(config, cwd).join(",") !== before) recreateFunctionsWorker(cwd, config, project)
+  return result
+}
+
+function recreateFunctionsWorker(cwd: string, config: SupatypeProjectConfig, project: string): void {
+  const paths = writeSelfHostCompose(cwd, config, composeRenderOptions(cwd, config.project.name))
+  const status = runDockerCompose(paths.composePath, ["up", "-d", "--no-deps", "functions-worker"], cwd, project, { quiet: true })
+  if (status !== 0) {
+    console.warn(`[supatype] Could not recreate the functions worker (exit ${status}). Restart dev to give the new functions their key.`)
   }
 }
 
@@ -1824,6 +1862,10 @@ export async function runDevCompose(cwd: string, config: SupatypeProjectConfig, 
 
   console.log(`[supatype] provider docker, starting self-host Compose stack (project ${project}, gateway :${kongPort})...`)
   await showDevStep("Preparing the Docker stack")
+  // A deploy to this folder's stack leaves a list here that wins over the one compose is given.
+  rmSync(join(cwd, ".supatype", SERVICE_ROLE_ROUTES_FILE), { force: true })
+  // Before compose is written, which lists the functions that get the service role key.
+  writeFeatureHandlersOrWarn(cwd, config)
   noteUnpinnedImages(cwd)
   const paths = writeSelfHostCompose(cwd, config, composeRenderOptions(cwd, config.project.name))
   if (ensureDevApiConfig(cwd)) {
@@ -1891,6 +1933,8 @@ export async function runDevCompose(cwd: string, config: SupatypeProjectConfig, 
 
   console.log("[supatype] Bringing up Docker Compose services...")
   await showDevStep("Starting services (the first start downloads their images)")
+  // One is left when the last dev did not shut down cleanly.
+  await removeLeftoverWorker({ composePath: paths.composePath, cwd, project })
   const upStatus = await runDockerComposeQuietly(paths.composePath, [...COMPOSE_UP_DETACHED], cwd, project, devBrand)
   if (upStatus !== 0) {
     endDevSession()

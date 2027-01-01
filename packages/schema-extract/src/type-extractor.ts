@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { dirname, isAbsolute, relative, resolve } from "node:path"
+import { featurePackageOfPath, featurePackagesOfPaths, featureSchemaPackage, requireFeaturePackage } from "./feature-packages.js"
 import ts from "typescript"
 import { isJsonObject, isNumber, isOneOf, parseJsonObject } from "@supatype/shared"
 import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
@@ -130,13 +131,18 @@ export function extractSchemaAstFromTypes(
     throw new Error(`Schema file not found: ${absPath}`)
   }
 
-  return extractSchemaAstFromSources(loadSchemaSourceFiles(absPath), { projectRoot: resolve(cwd) })
+  const sourceFiles = loadSchemaSourceFiles(absPath)
+  const ast = extractSchemaAstFromSources(sourceFiles, { projectRoot: resolve(cwd) })
+  const featurePackages = featurePackagesOfPaths(sourceFiles.map((file) => file.fileName))
+  return ast === null || featurePackages.length === 0 ? ast : { ...ast, featurePackages }
 }
 
 /** Where the extractor reads from when the schema is not on disk: Cloud's compile holds the files in memory. */
 export interface SourceReader {
   exists(absolutePath: string): boolean
   read(absolutePath: string): string
+  /** The schema file of an installed feature package (feature-packages.ts), or undefined when the specifier names none. */
+  resolvePackage?(specifier: string, fromDir: string): string | undefined
 }
 
 /** What the extractor needs of the project besides the parsed source files. */
@@ -416,7 +422,8 @@ export function collectSchemaSourcePaths(entryAbsPath: string, projectRoot: stri
     throw new Error(`Schema entry must be under project root: ${entryAbsPath}`)
   }
 
-  const absolutePaths = walkSchemaSourceAbsPaths(entryReal)
+  // A feature package's files are its own, not the project's: only the project's are kept as its source.
+  const absolutePaths = walkSchemaSourceAbsPaths(entryReal).filter((path) => featurePackageOfPath(path) === undefined)
   const files: SchemaSourceFile[] = []
 
   for (const abs of absolutePaths) {
@@ -446,6 +453,10 @@ export function walkSchemaSourceAbsPaths(entryPath: string): string[] {
 const DISK_READER: SourceReader = {
   exists: (path) => existsSync(path),
   read: (path) => readFileSync(path, "utf8"),
+  resolvePackage: (specifier, fromDir) => {
+    const name = featureSchemaPackage(specifier)
+    return name === undefined ? undefined : requireFeaturePackage(name, fromDir).schema
+  },
 }
 
 function walkSources(entryPath: string, reader: SourceReader): string[] {
@@ -475,8 +486,9 @@ function walkSources(entryPath: string, reader: SourceReader): string[] {
       } else {
         continue
       }
-      if (!specifier.startsWith(".")) continue
-      const nextPath = resolveTypeModulePath(baseDir, specifier, reader)
+      const nextPath = specifier.startsWith(".")
+        ? resolveTypeModulePath(baseDir, specifier, reader)
+        : reader.resolvePackage?.(specifier, baseDir)
       if (!nextPath) continue
       if (!visited.has(nextPath)) queue.push(nextPath)
     }

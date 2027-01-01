@@ -47,6 +47,8 @@ import { describeFrontendSources } from "../frontend-values.js"
 import { deploySite, formatSiteSize, overPlanLines } from "../site-deploy.js"
 import { rebuildIdFrom } from "../site-rebuild-id.js"
 import { errorMessage } from "../error-message.js"
+import { syncFeatureHandlers } from "../feature-handlers.js"
+import { finishDirectApply } from "../hooks-worker-reload.js"
 import { spawnSync } from "node:child_process"
 import { error, info, plain, step, warn } from "../ui/messages.js"
 import { responseFailureText } from "../error-message.js"
@@ -233,6 +235,8 @@ export function registerDeploy(program: Command): void {
         process.exit(1)
       }
       const config = loadConfig(cwd, { local: false })
+      // Before any push, which looks for the handlers on disk. A linked one reads the schema itself.
+      if (!opts.appOnly && !opts.skipBuild) for (const line of syncFeatureHandlers(cwd, config)) info(line)
       const rebuildId = rebuildIdOrExit(process.env)
       const envName = opts.env ?? opts.environment ?? "production"
       // A linked deploy is checked against the server it pushes to (`targetSchemaPush`), a local one
@@ -303,6 +307,7 @@ export function registerDeploy(program: Command): void {
           } else {
             info("Schema is up to date.")
           }
+          await finishDirectApply(cwd, config, ast, databaseUrl)
         } else {
           error(
             "Not linked to Supatype Cloud. Run: supatype link\n" +

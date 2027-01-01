@@ -1,4 +1,5 @@
 import { AuthClient } from "./auth.js"
+import { addExtensions, type SupatypeExtensions } from "./extensions.js"
 import { onIdentityChange } from "./identity.js"
 import { PreviewCredential } from "./preview.js"
 import {
@@ -648,7 +649,7 @@ export interface FunctionInvokeOptions {
   idempotent?: boolean | undefined
 }
 
-class FunctionsClient {
+export class FunctionsClient {
   private readonly baseUrl: Deferred<string>
   private readonly getHeaders: HeadersProvider
   private readonly onUnauthorized: UnauthorizedHandler | undefined
@@ -719,7 +720,12 @@ class FunctionsClient {
   }
 }
 
-export interface SupatypeClient<TDatabase extends AnyDatabase = AugmentedDatabase> {
+/** The client `createClient` returns: its own methods, and those the installed feature packages add. */
+export interface SupatypeClient<TDatabase extends AnyDatabase = AugmentedDatabase>
+  extends SupatypeClientCore<TDatabase>, SupatypeExtensions {}
+
+/** The client's own methods, before any feature package adds to it. */
+export interface SupatypeClientCore<TDatabase extends AnyDatabase = AugmentedDatabase> {
   url: string
   /** The public anon key: as given, else as the page has set it; empty while neither has one. */
   readonly anonKey: string
@@ -1048,7 +1054,7 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
     return { data, error: null }
   }
 
-  return {
+  const client: SupatypeClientCore<TDatabase> = {
     /** The API address: as given, else as the page has set it; empty while neither has one. */
     get url(): string {
       return target.currentUrl()
@@ -1122,4 +1128,8 @@ export function createClient<TDatabase extends AnyDatabase = AugmentedDatabase>(
       return { data: isDeclaredReturn<FunctionReturns<TDatabase, TFn>>(data) ? data : null, error }
     },
   }
+  addExtensions(client)
+  return client
 }
+
+export { registerClientExtension, type ExtensionHost, type SupatypeExtensions } from "./extensions.js"

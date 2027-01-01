@@ -41,6 +41,8 @@ const SHIPPED_PACKAGES = ["types", "shared", "schema-extract"] as const
 export interface CompileOptions {
   /** How long the config evaluation may run, in milliseconds. */
   configTimeoutMs?: number
+  /** The folder a compile looks for feature packages from: this package's own, unless a test says otherwise. */
+  installedAt?: string
 }
 
 const isLocalConfig = (path: string): boolean => LOCAL_CONFIG.test(posix.basename(path))

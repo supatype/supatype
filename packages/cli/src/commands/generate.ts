@@ -3,6 +3,7 @@ import { loadConfig, loadSchemaAst } from "../config.js"
 import { hooksPathFromProject, preferredFunctionsPathFromProject, schemaPathFromProject } from "../project-config.js"
 import { writeMcpToolsModule } from "../mcp-tools-generator.js"
 import { writeHooksModule } from "../model-hooks.js"
+import { syncFeatureHandlers } from "../feature-handlers.js"
 import { ENGINE_FALLBACK, generatedFilesEngine } from "../generated-files-engine.js"
 import { projectOutputPaths, writeGeneratedTypes } from "../type-generation.js"
 import { error, info } from "../ui/messages.js"
@@ -43,6 +44,7 @@ export async function regenerateTypes(cwd: string): Promise<string[]> {
   const config = loadConfig(cwd)
   const schemaPath = schemaPathFromProject(config, cwd)
   const ast = loadSchemaAst(schemaPath, cwd)
+  const handlers = syncFeatureHandlers(cwd, config, ast)
   // The host engine, as Docker dev's refresh uses it, the image only when it cannot be fetched
   // (generated-files-engine.ts). Shared with push, which used to delegate the writing to the engine
   // and produce no files.
@@ -54,6 +56,7 @@ export async function regenerateTypes(cwd: string): Promise<string[]> {
   const hooksPath = writeHooksModule(cwd, hooksPathFromProject(config, cwd), ast)
   const toolsPath = writeMcpToolsModule(cwd, preferredFunctionsPathFromProject(config, cwd), ast)
   return [
+    ...handlers,
     ...written,
     ...(hooksPath === null ? [] : [`Hook handler types written to ${hooksPath}`]),
     ...(toolsPath === null ? [] : [`MCP tool handler types written to ${toolsPath}`]),

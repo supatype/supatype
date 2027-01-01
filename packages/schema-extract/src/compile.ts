@@ -1,8 +1,9 @@
 /**
  * Cloud's schema compile: the files an agent sent in, the engine's AST and the hook deploy pieces out.
  *
- * The same extractor the CLI runs, over an in-memory file system holding only the sent files. It
- * reads type syntax and runs no user code. Nothing is written, and nothing is read but the sent files.
+ * The same extractor the CLI runs, over an in-memory file system holding the sent files. It reads type
+ * syntax and runs no user code. Nothing is written, and nothing is read but the sent files and what a
+ * feature package carried by the image brings (compile-packages.ts).
  * The project's `@supatype/types` version is not an input: the extractor reads the type syntax of the
  * sent files and resolves nothing against files on disk.
  *
@@ -10,6 +11,7 @@
  */
 import { readFileSync } from "node:fs"
 import { join, posix, relative, resolve, sep } from "node:path"
+import { fileURLToPath } from "node:url"
 import type ts from "typescript"
 import { isJsonObject } from "@supatype/shared"
 import { hookDeployPieces } from "./manifest-maps.js"
@@ -17,6 +19,9 @@ import { parseRenameJournal, withRenameJournal } from "./rename-journal.js"
 import type { ExtractedSchemaAstV2 } from "./schema-ast-v2.js"
 import { extractSchemaAstFromSources, loadSourceFilesFrom, type SourceReader } from "./type-extractor.js"
 import { importDiagnostics } from "./compile-imports.js"
+import { carriedPackages, compiledPackage } from "./compile-packages.js"
+import type { FeaturePackage } from "./feature-packages.js"
+import { hooksModuleSource } from "./hooks-generator.js"
 import { evaluateConfig, type CompileOptions } from "./compile-config.js"
 import { clientBeside, modelsOutcome } from "./generated-files.js"
 import {
@@ -42,6 +47,9 @@ export function compilerVersion(): string {
 
 /** Where the sent files sit in the in-memory file system. Only ever compared with itself. */
 const VIRTUAL_ROOT = resolve(sep, "supatype-schema")
+
+/** This package's own folder, which in the image has the feature packages in its `node_modules`. */
+const INSTALLED_AT = fileURLToPath(new URL("..", import.meta.url))
 
 /** The sent files as an in-memory file system, keyed by absolute virtual path. */
 interface SentFiles {
@@ -72,6 +80,10 @@ function requestRefusal(request: CompileRequest): CompileOutcome | undefined {
   if (config !== undefined || posix.basename(request.entry) === "supatype.config.ts") {
     return refusal("config_refused", "supatype.config.ts cannot be compiled here: push this from the CLI")
   }
+  const posing = paths.find((path) => path?.split("/").includes("node_modules"))
+  if (posing !== undefined) {
+    return refusal("compile_failed", `"${posing}" cannot be sent: a node_modules folder is for installed packages`)
+  }
   const entry = cleanSentPath(request.entry)
   if (entry === undefined || !paths.includes(entry)) {
     return refusal("compile_failed", `The entry "${request.entry}" is not one of the files sent`)
@@ -80,9 +92,9 @@ function requestRefusal(request: CompileRequest): CompileOutcome | undefined {
 }
 
 /** Every sent TypeScript file that imports something the compile refuses. */
-function importRefusal(parsed: ts.SourceFile[], files: SentFiles): CompileOutcome | undefined {
+function importRefusal(parsed: ts.SourceFile[], files: SentFiles, reader: SourceReader): CompileOutcome | undefined {
   const diagnostics = parsed.flatMap((sourceFile) =>
-    importDiagnostics(sourceFile, files.relativeTo(sourceFile.fileName), files.reader),
+    importDiagnostics(sourceFile, files.relativeTo(sourceFile.fileName), reader),
   )
   if (diagnostics.length === 0) return undefined
   return refusal("compile_failed", `${diagnostics.length} import(s) are not allowed: ${diagnostics[0]?.message ?? ""}`, diagnostics)
@@ -122,6 +134,49 @@ function withRenames(ast: ExtractedSchemaAstV2, renames: unknown): ExtractedSche
   }
 }
 
+/** `ast` naming the packages it uses, as the CLI's extraction of the same schema does. */
+function withPackages(ast: ExtractedSchemaAstV2, used: readonly FeaturePackage[]): ExtractedSchemaAstV2 {
+  if (used.length === 0) return ast
+  return { ...ast, featurePackages: used.map(({ name, version }) => ({ name, version })) }
+}
+
+/** The answer for a schema that compiled: `reached` are the sent files it took, `used` the packages. */
+function successOutcome(
+  ast: ExtractedSchemaAstV2,
+  reached: ReadonlySet<string>,
+  used: readonly FeaturePackage[],
+  generate: boolean | undefined,
+): CompileOutcome {
+  return {
+    ok: true,
+    ast,
+    hookDeploy: hookDeployPieces(ast),
+    warnings: ast.warnings ?? [],
+    compilerVersion: compilerVersion(),
+    reachedFiles: [...reached].sort(),
+    ...(generate === true && clientBeside(ast)),
+    ...(used.length > 0 && { packages: used.map(compiledPackage), hooksAdapter: hooksModuleSource(ast) }),
+  }
+}
+
+/** The compile of a request that was not refused outright. */
+function compiledOutcome(request: CompileRequest, installedAt: string): CompileOutcome {
+  const files = sentFiles(request.files)
+  const packages = carriedPackages(files.reader, VIRTUAL_ROOT, installedAt)
+  const parsed = loadSourceFilesFrom(files.absolute(request.entry), packages.reader)
+  const importProblem = importRefusal(parsed, files, packages.reader)
+  if (importProblem !== undefined) return importProblem
+  // The parser writes "/" on every system; the readers are keyed by this system's own paths.
+  const paths = parsed.map((sourceFile) => resolve(sourceFile.fileName))
+  // A package's file is not one the agent sent, so it is never named as reached.
+  const reached = new Set(paths.filter((path) => files.reader.exists(path)).map(files.relativeTo))
+  const extracted = extractedOrRefusal(parsed, files, request.entry, reached)
+  if (isOutcome(extracted)) return extracted
+  const used = packages.used(paths)
+  const ast = withRenames(withPackages(extracted, used), request.renames)
+  return isOutcome(ast) ? ast : successOutcome(ast, reached, used, request.generate)
+}
+
 /** Reads only the config: the answer for a request that has no entry yet. */
 function configOnlyOutcome(request: ConfigOnlyRequest, options: CompileOptions): CompileOutcome | ConfigOnlyOutcome {
   const bad = request.files.find((file) => cleanSentPath(file.path) === undefined)
@@ -134,33 +189,14 @@ export function answerRequest(raw: unknown, options: CompileOptions = {}): Compi
   const request = parseCompileRequest(raw)
   if (!isOutcome(request) && "configOnly" in request) return configOnlyOutcome(request, options)
   if (!isOutcome(request) && "modelsOnly" in request) return modelsOutcome(request)
-  return compileSchema(raw)
+  return compileSchema(raw, options)
 }
 
 /** Compile what an agent sent. Always answers; a crash is a bug, not a refusal. */
-export function compileSchema(raw: unknown): CompileOutcome {
+export function compileSchema(raw: unknown, options: CompileOptions = {}): CompileOutcome {
   const request = parseCompileRequest(raw)
   if (isOutcome(request)) return request
   if ("configOnly" in request || "modelsOnly" in request) return refusal("compile_failed", "The compile request has no entry")
   const refused = requestRefusal(request)
-  if (refused !== undefined) return refused
-  const files = sentFiles(request.files)
-  const entry = files.absolute(request.entry)
-  const parsed = loadSourceFilesFrom(entry, files.reader)
-  const importProblem = importRefusal(parsed, files)
-  if (importProblem !== undefined) return importProblem
-  const reached = new Set(parsed.map((sourceFile) => files.relativeTo(sourceFile.fileName)))
-  const extracted = extractedOrRefusal(parsed, files, request.entry, reached)
-  if (isOutcome(extracted)) return extracted
-  const ast = withRenames(extracted, request.renames)
-  if (isOutcome(ast)) return ast
-  return {
-    ok: true,
-    ast,
-    hookDeploy: hookDeployPieces(ast),
-    warnings: ast.warnings ?? [],
-    compilerVersion: compilerVersion(),
-    reachedFiles: [...reached].sort(),
-    ...(request.generate === true && clientBeside(ast)),
-  }
+  return refused ?? compiledOutcome(request, options.installedAt ?? INSTALLED_AT)
 }

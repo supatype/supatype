@@ -171,7 +171,7 @@ export function functionsWorkerEnv(project: FunctionsWorkerProject): Record<stri
     SUPATYPE_FUNCTIONS_ROOT: project.functionsDir,
     SUPATYPE_HOOKS_ROOT: hooksDir,
     SUPATYPE_PROJECT_REF: config.project.name,
-    SUPATYPE_SERVICE_ROLE_ROUTES: serviceRoleRoutes(config).join(","),
+    SUPATYPE_SERVICE_ROLE_ROUTES: serviceRoleRoutes(config, cwd).join(","),
     // Both commands that use this run on the developer's machine, where a failed call says why.
     SUPATYPE_FUNCTIONS_ERROR_DETAILS: "true",
     ...(keyPath !== undefined && { SUPATYPE_SERVICE_ROLE_KEY_FILE: keyPath }),

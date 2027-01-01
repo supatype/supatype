@@ -57,7 +57,7 @@ export function checkServiceRoleRoutes(
   cfg: SupatypeProjectConfig,
   cwd: string,
 ): ServiceRoleProblems {
-  const declared = serviceRoleRoutes(cfg)
+  const declared = serviceRoleRoutes(cfg, cwd)
   if (declared.length === 0) return { errors: [], missing: [], warnings: [], available: [] }
 
   const dirs = functionsPathCandidatesFromProject(cfg, cwd)

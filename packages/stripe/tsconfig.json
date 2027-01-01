@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "rootDirs": ["src", "starters"]
+  },
+  "include": ["../../ts-reset.d.ts", "src", "schema", "starters", "tests"]
+}

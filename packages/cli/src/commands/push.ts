@@ -15,12 +15,14 @@ import { deployMapsOf } from "@supatype/schema-extract/manifest-maps"
 import { projectEnvironment } from "../env-file.js"
 import { rowCacheChangeNote } from "../model-cache.js"
 import { writeAppliedAstArtifacts } from "../applied-ast-artifacts.js"
+import { syncFeatureHandlers } from "../feature-handlers.js"
 import { reloadHooksWorker } from "../hooks-worker-reload.js"
 import { adapterEntry, readHookUpload, type HookFailure } from "../hook-upload.js"
 import { validateScheduleFunctions } from "../schedules-config.js"
 import { validateQueueHandlers } from "../queue-handlers.js"
 import { validateFunctionSettingsFunctions } from "@supatype/schema-extract/function-settings"
 import { buildIntegrationMaps, integrationProblemLines, webhookSecretNamesFromMaps, type IntegrationDeployMaps, type ProjectMaps } from "../integrations/deploy-maps.js"
+import { integrationHandlerNames } from "../integrations/handler-names.js"
 import { pushIntegrationSecrets } from "../integrations/secrets-push.js"
 import { emailSecretNamesFromMap } from "@supatype/schema-extract/model-emails"
 import { warnEmailsNotSent } from "../integrations/emails-not-sent.js"
@@ -175,6 +177,8 @@ export function registerPush(program: Command): void {
       requireLocalStack(cwd, config, "push", { connection: opts.connection, direct: opts.direct === true || opts.local === true })
       const pgSchema = schemaPgSchema(cwd)
       const ast = pushAst(cwd, config)
+      // Before the checks below, which look for the handlers on disk. A dry run writes them too.
+      for (const line of syncFeatureHandlers(cwd, config, ast)) info(line)
       const maps = assertPushPreflight(cwd, config, ast, fatalError)
 
       const run: PushRun = {
@@ -861,9 +865,11 @@ export async function prepareHooksDeploy(
     const said = `its hooks were not deployed: ${target.apiBaseUrl} could not say what it takes (${errorMessage(err)})`
     return { kind: "failed", report: () => (postApplyFailed(said), true) }
   }
+  const project = carried === undefined ? integrationMapsOrFailure(cwd, config, ast) : { maps: carried }
+  if ("report" in project) return { kind: "failed", report: project.report }
   // Each hook is checked on its own: a failed one is kept on the target as it is (`keep`), where the
   // target deploys hook by hook; anywhere else a failed one means none is sent.
-  const upload = readHookUpload(cwd, hooksDir, ast, support.files)
+  const upload = readHookUpload(cwd, hooksDir, ast, support.files, integrationHandlerNames(project.maps))
   const failed = upload?.failed ?? []
   if (failed.length > 0 && !support.keep) return { kind: "failed", report: () => reportNoneSent(target, failed) }
   // One body for every target, the manifest's maps in it: a self-host stack learns the validator,
@@ -872,8 +878,6 @@ export async function prepareHooksDeploy(
   // given before from wherever that push came: a record kept on one machine missed a fresh clone's.
   const named = upload?.handlers ?? []
   const handlers = withAdapter(named, readGeneratedAdapter(hooksDir))
-  const project = carried === undefined ? integrationMapsOrFailure(cwd, config, ast) : { maps: carried }
-  if ("report" in project) return { kind: "failed", report: project.report }
   const keep = failed.length > 0 ? { keep: failed.map((hook) => hook.name) } : {}
   const body = { handlers, ...deployMapsOf(project.maps), ...keep }
   return { kind: "ready", body, maps: project.maps, count: named.length, failed }

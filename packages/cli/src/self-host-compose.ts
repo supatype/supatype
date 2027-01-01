@@ -1533,7 +1533,7 @@ ${functionsErrorDetailsEnv(devLocal)}      # Every log line the worker writes ca
       # any of them is imported: a function is a public endpoint, and an ambient admin credential made
       # each one able to read past every access rule in the schema.
       SUPATYPE_SERVICE_ROLE_KEY: \${SERVICE_ROLE_KEY:-}
-      SUPATYPE_SERVICE_ROLE_ROUTES: "${serviceRoleRoutes(config).join(",")}"
+      SUPATYPE_SERVICE_ROLE_ROUTES: "${serviceRoleRoutes(config, cwd).join(",")}"
       # The list every deploy writes (functions.serviceRole), read on every call, so a route taken off
       # it loses the key on its next call; the list above applies until the first deploy writes it.
       SUPATYPE_SERVICE_ROLE_ROUTES_FILE: /project/.supatype/${SERVICE_ROLE_ROUTES_FILE}

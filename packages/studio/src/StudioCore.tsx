@@ -73,6 +73,7 @@ import { RealtimeInspector } from "./views/RealtimeInspector.js"
 import { EdgeFunctions } from "./views/EdgeFunctions.js"
 import { ScheduledJobs } from "./views/ScheduledJobs.js"
 import { Webhooks } from "./views/Webhooks.js"
+import { Integrations } from "./views/Integrations.js"
 import { Hooks } from "./views/Hooks.js"
 import { Topics } from "./views/Topics.js"
 import { Queues } from "./views/Queues.js"
@@ -268,6 +269,7 @@ const SSO_PROVIDERS: RoleRequirement = { needs: ["manageUsers", "schemaView"], a
 const API_SETTINGS: RoleRequirement = { needs: "administer", activity: "change the API settings" }
 const SCHEDULED_JOBS: RoleRequirement = { needs: "administer", activity: "manage scheduled jobs" }
 const WEBHOOKS: RoleRequirement = { needs: "administer", activity: "manage webhooks" }
+const INTEGRATIONS: RoleRequirement = { needs: "administer", activity: "connect outside services" }
 const REALTIME: RoleRequirement = { needs: "realtimeInspect", activity: "use the Realtime Inspector" }
 /** Topics are read through the SQL proxy, so they are for the roles the SQL editor is. */
 const TOPICS: RoleRequirement = { needs: "sqlEditor", activity: "browse topics" }
@@ -602,7 +604,7 @@ export function StudioCore({ config, client, extensions, demoMode, cloudUrl, pla
               <Route path="commerce"     element={<ComingSoon title="Commerce" description="Order management, subscription billing, Stripe Connect payouts, and revenue analytics. Coming soon." />} />
               <Route path="analytics"    element={<ComingSoon title="Analytics" description="Auto-generated dashboards from your schema, KPI cards, time-series charts, and CSV export. Coming soon." />} />
               <Route path="branching"    element={<ComingSoon title="Branching & Environments" description="Schema-aware preview environments, branch diff view, and one-click merge. Coming soon." />} />
-              <Route path="integrations" element={<ComingSoon title="Integrations" description="Connect GitHub for CI/CD deployments and Vercel for preview environment sync. Coming soon." />} />
+              <Route path="integrations" element={gated(INTEGRATIONS, <Integrations />)} />
               <Route path="audit"        element={<ComingSoon title="Audit Log" description="Immutable log of all data changes with before/after snapshots and user attribution. Coming soon." />} />
 
               {/* Legacy observability/advisor redirects */}

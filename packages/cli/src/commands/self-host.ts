@@ -7,6 +7,8 @@
 
 import { Command } from "commander"
 import { errorMessage } from "../error-message.js"
+import { isReloadPending, writeFeatureHandlersOrWarn } from "../feature-handlers.js"
+import { removeLeftoverWorker } from "../hooks-worker-reload.js"
 import { existsSync } from "node:fs"
 import { loadConfig, loadSchemaAst } from "../config.js"
 import { schemaPathFromProject, type SupatypeProjectConfig } from "../project-config.js"
@@ -74,6 +76,7 @@ export function registerSelfHost(program: Command): void {
     .action(async (opts: { detach?: boolean }) => {
       const cwd = process.cwd()
       const config = loadConfig(cwd, { local: false })
+      writeFeatureHandlersOrWarn(cwd, config)
       const project = enterLocalStack(cwd, config.project.name)
       const args = opts.detach ? ["up", "-d"] : ["up"]
       // Before anything is written into .env, as the key and secret checks below are.
@@ -104,6 +107,7 @@ export function registerSelfHost(program: Command): void {
       // admin reach the running stack's port past a URL the CLI wrote (host-database.ts).
       const out = writeSelfHostCompose(cwd, config, renderOptions)
       await requireComposePortsFree({ composePath: out.composePath, projectRoot: cwd, projectName: project })
+      if (isReloadPending(cwd)) await removeLeftoverWorker({ composePath: out.composePath, cwd, project })
       // In a terminal, quietly and without blocking, as `dev` starts its stack: docker's progress
       // stays out of the CLI's screen (runDockerCompose says why) and the spinner turns through
       // the pulls. Its output is kept for a failure.
@@ -331,6 +335,7 @@ function runCompose(args: string[], use: ComposeFileUse): number {
     requireUrlSafeComposePasswords(cwd, config)
     retireCliMailerAutoconfirm(cwd)
     syncConfigMailerEnv(cwd, config)
+    writeFeatureHandlersOrWarn(cwd, config)
     warnSpaIndexMissing(cwd, config)
   }
   const composePath =

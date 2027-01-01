@@ -379,6 +379,7 @@ jobs:
             svelte
             vue
             visual-editor
+            stripe
             cli
           )
           # A prerelease (any version with a '-') never takes `latest`, which is what a bare

@@ -166,19 +166,27 @@ export interface ServiceRoleRoutesWatch extends ServiceRoleRoutesTarget {
  * bytes changed: loading runs the config, and a save of the same text, or an editor touching the
  * file, changed nothing. Bytes that differ from `opts.baseline` already are applied at once: the
  * watch starts well after dev read the config, and an edit in between was otherwise never seen.
+ * `refresh` checks at once whatever the config says, for after a push: a feature package the schema
+ * just took in brings functions of its own that use the key.
  */
-export function watchServiceRoleRoutes(opts: ServiceRoleRoutesWatch, watch: WatchFn = fsWatch): { close: () => void } {
+export function watchServiceRoleRoutes(
+  opts: ServiceRoleRoutesWatch,
+  watch: WatchFn = fsWatch,
+): { close: () => void; refresh: () => void } {
   let known = [...opts.initial]
   let snapshot = opts.baseline
+  const refresh = (): void => {
+    known = refreshServiceRoleRoutes(opts, known) ?? known
+  }
   const onChange = debounce(() => {
     const now = configSnapshot(opts.dir, opts.configFiles)
     if (now !== null && now === snapshot) return
     snapshot = now
-    known = refreshServiceRoleRoutes(opts, known) ?? known
+    refresh()
   })
   const watcher = watch(opts.dir, { recursive: false }, (_event, filename) => {
     if (typeof filename === "string" && opts.configFiles.includes(filename)) onChange.trigger()
   })
   onChange.trigger()
-  return { close: () => { onChange.cancel(); watcher.close() } }
+  return { refresh, close: () => { onChange.cancel(); watcher.close() } }
 }

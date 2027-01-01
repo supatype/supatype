@@ -8,10 +8,10 @@
  * Kept out of the extractor on purpose: resolving the functions directory needs the project config,
  * and the extractor is a leaf that reads type syntax and nothing else.
  */
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
-import { generateHooksModule, hooksModuleSource } from "./hooks-generator.js"
-import { discoverHandlersInDir } from "./functions-discovery.js"
+import { generateHooksModule, hooksModuleSource } from "@supatype/schema-extract/hooks-generator"
+import { availableFunctions, discoverHandlersInDir } from "./functions-discovery.js"
 import { readJsonObjectFile } from "./json-file.js"
 import { serviceSwitch } from "./route-manifest.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
@@ -38,19 +38,6 @@ export {
   type DeclaredHook,
   type DeclaredValidator,
 } from "@supatype/schema-extract/manifest-maps"
-
-/** Function directory names available to be used as hooks. */
-function availableFunctions(hooksDir: string): string[] {
-  if (!existsSync(hooksDir)) return []
-  return readdirSync(hooksDir)
-    .filter((entry) => !entry.startsWith("_") && !entry.startsWith("."))
-    .filter((entry) => {
-      const full = join(hooksDir, entry)
-      // A function is a directory with an index.ts, matching how the worker discovers them.
-      return statSync(full).isDirectory() && existsSync(join(full, "index.ts"))
-    })
-    .sort()
-}
 
 /**
  * Lines describing every hook whose function is missing, empty when all resolve.
@@ -263,17 +250,7 @@ export function hooksReport(cwd: string, hooksDir: string, ast: unknown): HooksR
     }
   }
 
-  const known = new Set(
-    existsSync(hooksDir)
-      ? readdirSync(hooksDir).filter(
-          (entry) =>
-            !entry.startsWith("_") &&
-            !entry.startsWith(".") &&
-            statSync(join(hooksDir, entry)).isDirectory() &&
-            existsSync(join(hooksDir, entry, "index.ts")),
-        )
-      : [],
-  )
+  const known = new Set(availableFunctions(hooksDir))
 
   return {
     declared,

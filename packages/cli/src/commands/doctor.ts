@@ -230,7 +230,7 @@ async function doctor(opts: DoctorOptions): Promise<void> {
 
   printHooks(hooks)
   if (afterHooksSource !== undefined) printAfterHooksSource(await afterHooksSource)
-  printServiceRoleGrants(checkServiceRoleRoutes(config, cwd), serviceRoleRoutes(config))
+  printServiceRoleGrants(checkServiceRoleRoutes(config, cwd), serviceRoleRoutes(config, cwd))
   for (const line of siteRebuildLines(siteRebuildReport(ast, config, projectEnvironment(cwd)))) plain(line)
 
   let report: DoctorReport | undefined = preview

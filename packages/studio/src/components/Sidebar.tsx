@@ -49,7 +49,7 @@ const SECONDARY_NAV_ENTRIES: NavEntry[] = [
   "separator",
   { id: "plugins",       label: "Plugins",           icon: "plug",      href: "/plugins" },
   { id: "branching",     label: "Branching",         icon: "branch",    href: "/branching", placeholder: true },
-  { id: "integrations",  label: "Integrations",      icon: "link",      href: "/integrations", placeholder: true },
+  { id: "integrations",  label: "Integrations",      icon: "link",      href: "/integrations" },
   "separator",
   { id: "observability", label: "Observability",     icon: "eye",       href: "/observability", placeholder: true },
 ]

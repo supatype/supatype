@@ -56,6 +56,9 @@ function compileOne(definition: unknown): IntegrationSpec {
   if (blocks.connection !== undefined && connectionUsesTenant(blocks.connection) && def["tenantPattern"] === undefined) {
     fail(`${at}.tenantPattern`, "is required because a URL template uses {tenant}; without it a tenant could point the server anywhere")
   }
+  if (blocks.connection?.obtain === "pasted" && def["tenantPattern"] !== undefined) {
+    fail(`${at}.tenantPattern`, 'does not apply to a connection with obtain: "pasted", which holds one key for the whole project')
+  }
   const tenantPattern = def["tenantPattern"] === undefined ? undefined : compileTenantPattern(def["tenantPattern"], `${at}.tenantPattern`)
   return { name, ...(tenantPattern !== undefined && { tenantPattern }), ...blocks }
 }

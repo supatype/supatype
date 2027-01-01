@@ -12,6 +12,7 @@
 
 import { reportAppliedPush } from "../engine-push-output.js"
 import { errorMessage } from "../error-message.js"
+import { syncFeatureHandlers, writeFeatureHandlersOrWarn } from "../feature-handlers.js"
 import type { DiffResult } from "../engine-client.js"
 import { finishAdminDocument, warnModelDetailsNotUpdated, type EngineAdminDocument } from "../admin-document.js"
 import { isDiffResult, isEnginePushResult } from "../engine-answers.js"
@@ -677,12 +678,13 @@ export function registerDev(program: Command): void {
       retireCliMailerAutoconfirm(cwd)
       // `.env` and `.env.local`, read once for everything the server's environment takes from them.
       const dotEnv = readDotEnvFiles(cwd)
+      writeFeatureHandlersOrWarn(cwd, config)
       // What an env("NAME") in auth.providers resolves against: the shell over .env, as for the config.
       const providerEnvironment = { ...dotEnv, ...process.env }
       warnMissingAuthProviderSecrets(config, providerEnvironment)
       warnSmtpWithoutHost(config, providerEnvironment)
       // functions.serviceRole as the worker starts with it; the config watch below keeps it current.
-      const serviceRole = { routesPath: devServiceRoleRoutesPath(cwd), initial: serviceRoleRoutes(config) }
+      const serviceRole = { routesPath: devServiceRoleRoutesPath(cwd), initial: serviceRoleRoutes(config, cwd) }
       writeServiceRoleRoutesFile(serviceRole.routesPath, serviceRole.initial)
       // One call for both consumers: PostgREST below and the server's data pool read the same login
       // and the same extra search path, so the app MCP's statements see what a REST request sees.
@@ -933,19 +935,23 @@ export function registerDev(program: Command): void {
         const { watchNativeFunctions, watchServiceRoleRoutes } = await import("../native-functions-watch.js")
         const { functionsDir, hooksDir, workerMain, routes } = worker
         const functionsWatch = watchNativeFunctions({ cwd, functionsDir, hooksDir, workerMain }, routes)
-        watchServiceRoleRoutes({
+        const serviceRoleWatch = watchServiceRoleRoutes({
           ...serviceRole,
           dir: cwd,
           configFiles: PROJECT_CONFIG_FILES,
           baseline: configBaseline,
-          readRoutes: () => serviceRoleRoutes(loadConfig(cwd)),
+          readRoutes: () => serviceRoleRoutes(loadConfig(cwd), cwd),
           reload: functionsWatch.reload,
         })
         const { watchDevSchema } = await import("../dev-schema-watch.js")
         // One push at a time: a save during a push is pushed once it is done, as docker dev queues it.
         // A hook the push declares is served once the worker's routes name it.
         const pushSaved = serialRuns(
-          () => runSchemaPush(schemaPush).then(() => functionsWatch.refresh()),
+          async () => {
+            await runSchemaPush(schemaPush)
+            functionsWatch.refresh()
+            serviceRoleWatch.refresh()
+          },
           reportUnlessStopping(reportDevPushFailure),
         )
         watchDevSchema({
@@ -1119,6 +1125,7 @@ export async function runSchemaPush(push: NativeSchemaPush): Promise<void> {
   const { cwd, engineBin, schemaPath, dbURL, adminConfigPath, storagePath, skipFieldKinds, config, storageApi } = push
   const overwriteDrift = push.overwriteDrift ?? false
   const read = await readNativeSchema(cwd, schemaPath, config, skipFieldKinds)
+  if (config) for (const line of syncFeatureHandlers(cwd, config, read)) console.log(`[supatype] ${line}`)
   if (push.topicsAvailable === false) assertNoTopicsOrQueues(read)
   const astJson = JSON.stringify(read)
   _lastReadAst = astJson
