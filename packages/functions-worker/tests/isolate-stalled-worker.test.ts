@@ -6,12 +6,10 @@
  * Run with `deno task test` from packages/functions-worker.
  */
 
-import { IsolatePool } from "../isolate-pool.ts"
 import type { IsolateLimits } from "../isolate-limits.ts"
-import type { FunctionContext } from "../invocation.ts"
 import { expectEqual } from "./worker-harness.ts"
+import { pause, withPool } from "./isolate-helpers.ts"
 
-const CTX: FunctionContext = { executionId: "test", functionName: "fn", url: "http://api", publicUrl: "http://api", anonKey: "anon", region: "local", env: {} }
 const LIMITS: IsolateLimits = { memoryMb: 256, cpuSoftMs: 1500, cpuHardMs: 2000 }
 
 /** One function served by a pool on this thread, so a test can stall the supervisor itself. */
@@ -21,25 +19,8 @@ interface Served {
   readonly stops: string[]
 }
 
-async function serving(source: string, limits: IsolateLimits, test: (fn: Served) => Promise<void>): Promise<void> {
-  const dir = await Deno.makeTempDir()
-  await Deno.writeTextFile(`${dir}/fn.ts`, source)
-  const stops: string[] = []
-  const pool = new IsolatePool({ fn: new URL(`file://${dir}/fn.ts`).href }, {
-    limits,
-    forwardingSecret: "",
-    stackOrigin: null,
-    env: {},
-    onLog: () => undefined,
-    onEvent: (level, message) => level === "error" && stops.push(message),
-  })
-  try {
-    await test({ stops, call: async () => (await pool.fetch("fn", new Request("http://worker/fn"), CTX)).text() })
-  } finally {
-    pool.close()
-    await Deno.remove(dir, { recursive: true })
-  }
-}
+const serving = (source: string, limits: IsolateLimits, test: (fn: Served) => Promise<void>): Promise<void> =>
+  withPool({ fn: source }, { limits }, ({ call, stops }) => test({ stops, call: async () => (await call()).text() }))
 
 function busyFor(ms: number): string {
   return `{ const end = performance.now() + ${ms}; while (performance.now() < end) { /* busy */ } }`
@@ -49,8 +30,6 @@ function stallSupervisor(ms: number): void {
   const end = performance.now() + ms
   while (performance.now() < end) { /* the machine gives this thread no time */ }
 }
-
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 Deno.test("an idle isolate is not stopped for memory after the supervisor stalled", async () => {
   await serving('export default () => new Response("ok")\n', { memoryMb: 256 }, async ({ call, stops }) => {

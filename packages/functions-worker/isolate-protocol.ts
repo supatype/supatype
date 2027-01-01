@@ -55,8 +55,12 @@ export interface Usage {
   /** CPU of the isolate's own thread, in milliseconds. */
   cpuMs: number
   heapUsed: number
+  /** The heap V8 holds for it, garbage included. */
+  heapTotal: number
   /** Memory outside the V8 heap (ArrayBuffers). */
   external: number
+  /** When the isolate answered (sharedNow), which is not when the answer is read. */
+  at: number
 }
 
 export interface AnswerMessage {

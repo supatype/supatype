@@ -101,6 +101,8 @@ async function collectStderr(stream: ReadableStream<Uint8Array>, lines: string[]
 export interface StartWorkerOptions {
   /** Model the self-host launcher (snapshot, routes, deny-read); false leaves the raw flags alone. */
   launcher?: boolean
+  /** Serve an existing functions root instead of writing `functions`; it is left in place on stop. */
+  root?: string
 }
 
 /** Starts the worker on a free port with `env` (the whole environment) over `functions`; `flags` go to `deno run`. */
@@ -110,7 +112,8 @@ export async function startWorker(
   flags: string[] = [],
   options: StartWorkerOptions = {},
 ): Promise<Worker> {
-  const root = await functionsRoot(functions)
+  const owned = options.root === undefined
+  const root = options.root ?? await functionsRoot(functions)
   const childEnv: Record<string, string> = {
     SUPATYPE_WORKER_SECRET: WORKER_SECRET,
     ...env,
@@ -154,7 +157,7 @@ export async function startWorker(
     }
     await child.status
     await drainingStderr
-    await Deno.remove(root, { recursive: true })
+    if (owned) await Deno.remove(root, { recursive: true })
   }
   try {
     return { origin: await watchStdout(child.stdout, lines), root, lines, stop }

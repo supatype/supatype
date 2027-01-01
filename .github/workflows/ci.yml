@@ -281,13 +281,16 @@ jobs:
         run: deno task test
 
       # The same suite with each function in its own isolate, as Cloud runs it: every test that
-      # starts the worker with the process environment gets the three limits.
+      # starts the worker with the process environment gets the three limits, and the size of a
+      # worker with 4 cores, so a busy function gets several copies.
       - name: Test the functions worker with per-function isolates
         working-directory: packages/functions-worker
         env:
           SUPATYPE_FUNCTION_MEMORY_MB: "256"
           SUPATYPE_FUNCTION_CPU_SOFT_MS: "1500"
           SUPATYPE_FUNCTION_CPU_HARD_MS: "2000"
+          SUPATYPE_FUNCTIONS_WORKER_CORES: "4"
+          SUPATYPE_FUNCTIONS_WORKER_MEMORY_MB: "768"
         run: deno task test
 
       # Native dev and functions serve run the copy of the worker the CLI carries; the CLI's build

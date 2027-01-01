@@ -4,6 +4,10 @@
  * is being stopped.
  */
 
+import { IsolatePool } from "../isolate-pool.ts"
+import type { PoolOptions } from "../isolate-pool.ts"
+import type { FunctionContext } from "../invocation.ts"
+
 export const MEMORY_MB = "256"
 export const CPU_SOFT_MS = "1500"
 export const CPU_HARD_MS = "2000"
@@ -74,3 +78,50 @@ export async function whileServing<T>(origin: string, path: string, work: Promis
 }
 
 export const HELLO = 'export default () => new Response("hello ok")\n'
+
+const CTX: FunctionContext = { executionId: "test", functionName: "fn", url: "http://api", publicUrl: "http://api", anonKey: "anon", region: "local", env: {} }
+
+/** Functions served by a pool on the test's own thread, so a test can stall the supervisor or read what it did. */
+export interface Served {
+  /** Calls `fn`, or the function named, with the query given. */
+  call(target?: string, init?: RequestInit): Promise<Response>
+  /** `call`, read to its end as text; a failed call gives its error's message. */
+  text(target?: string): Promise<string>
+  /** What the pool stopped an isolate for. */
+  readonly stops: string[]
+  /** Everything else the pool said it did. */
+  readonly events: string[]
+  /** The lines functions logged. */
+  readonly lines: string[]
+}
+
+/** Runs `test` over a pool serving `functions` (source by name) and closes it. */
+export async function withPool(functions: Record<string, string>, options: Partial<PoolOptions>, test: (served: Served) => Promise<void>): Promise<void> {
+  const dir = await Deno.makeTempDir()
+  const entrypoints: Record<string, string> = {}
+  for (const [name, source] of Object.entries(functions)) {
+    await Deno.writeTextFile(`${dir}/${name}.ts`, source)
+    entrypoints[name] = new URL(`file://${dir}/${name}.ts`).href
+  }
+  const stops: string[] = []
+  const events: string[] = []
+  const lines: string[] = []
+  const pool = new IsolatePool(entrypoints, {
+    limits: { memoryMb: 256 },
+    forwardingSecret: "",
+    stackOrigin: null,
+    env: {},
+    onLog: ({ message }) => lines.push(message),
+    onEvent: (level, message) => (level === "error" ? stops : events).push(message),
+    ...options,
+  })
+  const call = (target = "fn", init?: RequestInit): Promise<Response> => pool.fetch(target.split("?")[0]!, new Request(`http://worker/${target}`, init), CTX)
+  try {
+    await test({ stops, events, lines, call, text: (target) => call(target).then((res) => res.text()).catch((err: Error) => err.message) })
+  } finally {
+    pool.close()
+    await Deno.remove(dir, { recursive: true })
+  }
+}
+
+export const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))

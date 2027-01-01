@@ -19,10 +19,43 @@ import type { LogLine } from "./logging.ts"
 import { headerPairs, POLL_MS, sharedNow, streamTransfer } from "./isolate-protocol.ts"
 import type { Beat, CallMessage, HostMessage, MainMessage, Usage } from "./isolate-protocol.ts"
 import { endUserAddress, HOOK_DEPTH_HEADER, installStackFetch } from "./stack-fetch.ts"
+import { installSourceSnapshot } from "./source-snapshot.ts"
+import type { FunctionSourceSnapshot, SourceFormat } from "./source-snapshot.ts"
 
 /** Removes `names` from the data the isolate started with, so function code cannot read them. */
 function forget(data: unknown, names: string[]): void {
   if (typeof data === "object" && data !== null) for (const name of names) Reflect.deleteProperty(data, name)
+}
+
+function isStringRecord(value: unknown): value is Readonly<Record<string, string>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  return Object.keys(value).every((key) => typeof Reflect.get(value, key) === "string")
+}
+
+function isFormatRecord(value: unknown): value is Readonly<Record<string, SourceFormat>> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  return Object.keys(value).every((key) => {
+    const format: unknown = Reflect.get(value, key)
+    return format === "module" || format === "commonjs" || format === "json"
+  })
+}
+
+/** Whether `value` is a snapshot of source text by path. */
+function isSourceSnapshot(value: unknown): value is FunctionSourceSnapshot {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false
+  const field = (name: string): unknown => Reflect.get(value, name)
+  const roots = field("roots")
+  if (!Array.isArray(roots) || !roots.every((root) => typeof root === "string")) return false
+  const files = field("files")
+  const bytes = field("bytes")
+  const unavailable = field("unavailable")
+  return isStringRecord(field("sources")) &&
+    isFormatRecord(field("formats")) &&
+    isStringRecord(field("verified")) &&
+    isStringRecord(field("failures")) &&
+    typeof files === "number" && Number.isFinite(files) &&
+    typeof bytes === "number" && Number.isFinite(bytes) &&
+    (unavailable === undefined || typeof unavailable === "string")
 }
 
 /** Whether `value` is what the main thread starts an isolate with; a boundary, so it is checked. */
@@ -31,13 +64,14 @@ function isHostInit(value: unknown): value is HostInit {
     "entrypoint" in value && typeof value.entrypoint === "string" &&
     "port" in value && value.port instanceof MessagePort &&
     "forwardingSecret" in value && typeof value.forwardingSecret === "string" &&
-    "stackOrigin" in value && (value.stackOrigin === null || typeof value.stackOrigin === "string")
+    "stackOrigin" in value && (value.stackOrigin === null || typeof value.stackOrigin === "string") &&
+    "sources" in value && isSourceSnapshot(value.sources)
 }
 
 function hostInit(data: unknown): HostInit {
   if (!isHostInit(data)) throw new Error("isolate started without its entrypoint and port")
-  const { entrypoint, port, forwardingSecret, stackOrigin } = data
-  return { entrypoint, port, forwardingSecret, stackOrigin }
+  const { entrypoint, port, forwardingSecret, stackOrigin, sources } = data
+  return { entrypoint, port, forwardingSecret, stackOrigin, sources }
 }
 
 interface HostInit {
@@ -45,11 +79,12 @@ interface HostInit {
   port: MessagePort
   forwardingSecret: string
   stackOrigin: string | null
+  sources: FunctionSourceSnapshot
 }
 
 const init: HostInit = hostInit(workerData)
-const { entrypoint, port, forwardingSecret, stackOrigin } = init
-forget(workerData, ["port", "forwardingSecret"])
+const { entrypoint, port, forwardingSecret, stackOrigin, sources } = init
+forget(workerData, ["port", "forwardingSecret", "sources"])
 const postBeat = parentPort!.postMessage.bind(parentPort!)
 /** The private port's messages so far, for the beat. */
 let delivered = 0
@@ -83,7 +118,7 @@ function beat(): void {
 function usage(): Usage {
   const cpu = threadCpu?.() ?? { user: 0, system: 0 }
   const mem = memoryUsage()
-  return { cpuMs: (cpu.user + cpu.system) / 1000, heapUsed: mem.heapUsed, external: mem.external }
+  return { cpuMs: (cpu.user + cpu.system) / 1000, heapUsed: mem.heapUsed, heapTotal: mem.heapTotal, external: mem.external, at: sharedNow() }
 }
 
 /** The call as the main thread made it: a Request from its parts, aborted when the main thread says so. */
@@ -126,6 +161,7 @@ async function start(): Promise<void> {
   installStructuredLogging()
   forwardLines(forwardLine)
   installStackFetch({ origin: stackOrigin, forwardingSecret })
+  installSourceSnapshot(sources)
   try {
     listen(requireHandler(await import(entrypoint)))
   } catch (err) {

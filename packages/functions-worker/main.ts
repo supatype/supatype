@@ -22,7 +22,9 @@ import { requireHandler, type Handler } from "./handler-module.ts"
 import { isolatedHandler } from "./isolated-handler.ts"
 import { IsolatePool } from "./isolate-pool.ts"
 import { readIsolateLimits } from "./isolate-limits.ts"
+import { readWorkerSize } from "./worker-size.ts"
 import { errorText, jsonError, loadFailure, publicErrorText } from "./responses.ts"
+import { captureFunctionSources } from "./source-snapshot.ts"
 import { discoverRoutes, type DiscoveredRoute } from "./discover.ts"
 import { parseRouteSnapshotText } from "./secret-env.ts"
 import {
@@ -76,12 +78,32 @@ const limits = readLimits((name) => Deno.env.get(name), (message) => log("warn",
  */
 const isolateLimits = readIsolateLimits((name) => Deno.env.get(name), (message) => log("warn", message))
 
+/** The container's size, which lets a busy function have more than one isolate. */
+const workerSize = readWorkerSize(settings, (message) => log("warn", message))
+
+const root = functionsRoot()
+const hooksDir = hooksRoot()
+/** Sources read once per worker start, so every copy in this pod loads the same code. */
+const sourceSnapshot = isolateLimits === undefined
+  ? undefined
+  : captureFunctionSources([root, hooksDir])
+if (sourceSnapshot !== undefined) {
+  if (sourceSnapshot.unavailable !== undefined) {
+    log("warn", `source snapshot unavailable, isolates load from disk: ${sourceSnapshot.unavailable}`)
+  } else {
+    log("info", `source snapshot: ${sourceSnapshot.files} file(s), ${sourceSnapshot.bytes} byte(s)`)
+  }
+}
+
 /** The import URL of each function that runs in an isolate, by route name; the pool reads it on the first call. */
 const isolateEntrypoints: Record<string, string> = {}
 const isolates = isolateLimits === undefined
   ? undefined
   : new IsolatePool(isolateEntrypoints, {
     limits: isolateLimits,
+    ...(workerSize !== undefined && { size: workerSize }),
+    ...(limits.timeoutMs !== undefined && { callMs: limits.timeoutMs }),
+    ...(sourceSnapshot !== undefined && { sources: sourceSnapshot }),
     forwardingSecret,
     stackOrigin: settings.stackOrigin,
     env: { ...allowedEnv(), ...parseNetworkSettings(Deno.env.get(NETWORK_ENV_VAR)) },
@@ -333,8 +355,6 @@ function logCut(kind: LimitKind, requestId: string, fnName: string): void {
   log("error", `function_timeout: ${fnName} passed ${variable}`, { request_id: requestId, function: fnName, status: 504 })
 }
 
-const root = functionsRoot()
-const hooksDir = hooksRoot()
 if (!root && !hooksDir) {
   throw new Error(
     "SUPATYPE_FUNCTIONS_ROOT or SUPATYPE_HOOKS_ROOT is required (a worker with neither serves nothing)",
@@ -507,9 +527,9 @@ const server = internalGate.serve({
   }
 }, refuseInternal)
 // A restart of its container waited out the stop timeout without this, and must not cut off the
-// requests in flight (stop.ts). A log tail never ends on its own, so it is closed first.
+// requests in flight (stop.ts): the isolates serve those, so they are closed last. A log tail never ends
+// on its own, so it is closed first.
 exitOnStop(() => {
   closeTails()
-  isolates?.close()
-  return server.shutdown()
+  return server.shutdown().finally(() => isolates?.close())
 }, undefined, drainGraceMs(settings.drainMs))
