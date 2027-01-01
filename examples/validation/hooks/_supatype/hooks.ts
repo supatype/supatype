@@ -476,7 +476,9 @@ export function hook(handler: AnyHandler): (req: Request, fn?: FunctionContext) 
       verdict = await handler(ctx)
     } catch (err) {
       // An exception is not a rejection: the hook broke, so the server's onUnavailable policy should
-      // decide, and that is what a 500 asks for.
+      // decide, and that is what a 500 asks for. The server does not read this body, so the log is
+      // where the error is found.
+      console.error(err)
       return json({ message: err instanceof Error ? err.message : "Hook threw" }, 500)
     }
 

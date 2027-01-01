@@ -82,6 +82,8 @@ export function devFunctionsEntrySource(routes: readonly string[], workerMain: s
     "// Written by supatype dev, do not edit. Runs packages/functions-worker, as the deployed image does.",
     `// Routes: ${routes.join(", ")}`,
     `${ADAPTER_LINE}${adapter}`,
+    // Ahead of the worker: what tells it this is local development (local-development.ts).
+    `import ${JSON.stringify(new URL("local-development.ts", pathToFileURL(workerMain)).href)}`,
     `import ${JSON.stringify(pathToFileURL(workerMain).href)}`,
     "",
   ].join("\n")
@@ -170,6 +172,8 @@ export function functionsWorkerEnv(project: FunctionsWorkerProject): Record<stri
     SUPATYPE_HOOKS_ROOT: hooksDir,
     SUPATYPE_PROJECT_REF: config.project.name,
     SUPATYPE_SERVICE_ROLE_ROUTES: serviceRoleRoutes(config, cwd).join(","),
+    // Both commands that use this run on the developer's machine, where a failed call says why.
+    SUPATYPE_FUNCTIONS_ERROR_DETAILS: "true",
     ...(keyPath !== undefined && { SUPATYPE_SERVICE_ROLE_KEY_FILE: keyPath }),
     ...(snapshot !== undefined && { SUPATYPE_FUNCTION_ENV_SNAPSHOT: JSON.stringify(snapshot) }),
     ...(routes.functions.length > 0 || routes.hooks.length > 0

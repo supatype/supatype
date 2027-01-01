@@ -712,6 +712,14 @@ function studioServiceBlock(): string {
   return `    image: ${inRepoImage("studio")}`
 }
 
+/**
+ * The worker setting that has a failed function tell its caller why: only for the stack `supatype
+ * dev` runs. The deployed stack leaves it out, and the worker then keeps the text to its log.
+ */
+function functionsErrorDetailsEnv(devLocal: boolean): string {
+  return devLocal ? `      SUPATYPE_FUNCTIONS_ERROR_DETAILS: "true"\n` : ""
+}
+
 /** Host dev app (Astro/Vite on the machine) as seen from inside compose services. */
 function proxyUpstreamForCompose(upstream: string, devLocal: boolean): string {
   const trimmed = upstream.trim()
@@ -1506,7 +1514,7 @@ ${mounts.projectReadOnly}
       # How long requests in flight get to finish when the worker is stopped: under its stop grace
       # above, so it exits by itself before Docker kills it. Its own default is dev's 4 s.
       SUPATYPE_FUNCTIONS_DRAIN_MS: "${FUNCTIONS_WORKER_DRAIN_MS}"
-      # Every log line the worker writes carries this, and on cloud it is the label Loki indexes
+${functionsErrorDetailsEnv(devLocal)}      # Every log line the worker writes carries this, and on cloud it is the label Loki indexes
       # each project's logs under. Without it a line is collected and filed under no project, which
       # is the same as losing it.
       SUPATYPE_PROJECT_REF: ${JSON.stringify(config.project.name)}
