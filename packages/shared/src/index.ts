@@ -36,6 +36,7 @@ export { pathInside, resolveInside, toPosixPath } from "./path-inside.js"
 export {
   isArrayOf,
   isBoolean,
+  isCount,
   isJsonObject,
   isNumber,
   isOneOf,

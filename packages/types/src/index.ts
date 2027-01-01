@@ -2274,6 +2274,11 @@ export interface ModelEmailOptions<TFields extends Record<string, unknown> = Rec
   readonly details?: readonly (keyof TFields & string)[]
   /** Fields with a read rule that `details` or `when` may use anyway. */
   readonly privateDetails?: readonly (keyof TFields & string)[]
+  /**
+   * How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is
+   * 5 for an `Email` field, which a stranger may have filled in, and has no limit for `env(NAME)`.
+   */
+  readonly perAddressPerDay?: number
 }
 
 /** The emails declared on one model, keyed by a project-unique name. */

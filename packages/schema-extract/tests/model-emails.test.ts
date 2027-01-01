@@ -115,6 +115,9 @@ const REFUSED: Array<[string, string, string]> = [
   ["a value of the wrong type", `{ on: ["create"]; to: "email"; when: { guests: "2" } }`, '`emails.confirmed.when.guests` must be a whole number'],
   ["a value outside the enum", `{ on: ["create"]; to: "email"; when: { status: "done" } }`, '`emails.confirmed.when.status` must be one of "pending", "confirmed"'],
   ["a when on a time", `{ on: ["create"]; to: "email"; when: { startsAt: "2027-01-01" } }`, '`emails.confirmed.when` names "startsAt", which is a datetime field'],
+  ["a daily number of zero", `{ on: ["create"]; to: "email"; perAddressPerDay: 0 }`, "`emails.confirmed.perAddressPerDay` must be a whole number, 1 or more"],
+  ["part of an email a day", `{ on: ["create"]; to: "email"; perAddressPerDay: 1.5 }`, "`emails.confirmed.perAddressPerDay` must be a whole number, 1 or more"],
+  ["a daily number in words", `{ on: ["create"]; to: "email"; perAddressPerDay: "5" }`, "`emails.confirmed.perAddressPerDay` could not be read; it must be a whole number"],
   ["a privateDetails name that is unused", `{ on: ["create"]; to: "email"; privateDetails: ["name"] }`, '`emails.confirmed.privateDetails` names "name", which is in neither'],
 ]
 
@@ -160,7 +163,7 @@ describe("the emails manifest map", () => {
     const ast = extract(
       schema(`{
         confirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name"] }
-        made: { on: ["create"]; to: "env(OWNER_EMAIL)" }
+        made: { on: ["create"]; to: "env(OWNER_EMAIL)"; perAddressPerDay: 20 }
       }`),
     )
     expect(manifestMaps(ast, {}).emails).toEqual({
@@ -172,7 +175,7 @@ describe("the emails manifest map", () => {
           to: { column: "email" },
           details: { name: "name" },
         },
-        made: { model: "Booking", events: ["create"], to: { env: "OWNER_EMAIL" }, details: {} },
+        made: { model: "Booking", events: ["create"], to: { env: "OWNER_EMAIL" }, details: {}, perAddressPerDay: 20 },
       },
     })
     expect(emailSecretNames(ast)).toEqual(["OWNER_EMAIL"])

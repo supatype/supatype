@@ -494,7 +494,36 @@ An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need
 
 **Declaring an email sends nothing yet.** `supatype push` checks the declaration and says so.
 
-`import type { Model, UUID, Email, Int, Public } from "@supatype/types" export type Booking = Model<{ id: UUID name: string email: Email guests: Int status: "pending" | "confirmed" }, { access: { create: Public } emails: { bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] } newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] } } }>` SettingMeans `on``"create"`, `"update"` or both. Required `to`An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required `when`Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields `details`The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields `privateDetails`A field with a `read` rule is refused in `details` and `when` unless it is also listed here Each email name is unique across models.
+`schema/index.ts`:
+
+```ts
+import type { Model, UUID, Email, Int, Public } from "@supatype/types"
+
+export type Booking = Model<{
+  id: UUID
+  name: string
+  email: Email
+  guests: Int
+  status: "pending" | "confirmed"
+}, {
+  access: { create: Public }
+  emails: {
+    bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] }
+    newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] }
+  }
+}>
+```
+
+| Setting | Means |
+| --- | --- |
+| `on` | `"create"`, `"update"` or both. Required |
+| `to` | An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required |
+| `when` | Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields |
+| `details` | The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields |
+| `privateDetails` | A field with a `read` rule is refused in `details` and `when` unless it is also listed here |
+| `perAddressPerDay` | How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is 5 for a field and has no limit for `env(NAME)` |
+
+Each email name is unique across models.
 
 ### Field types
 
@@ -9291,7 +9320,16 @@ A model's `cache` block says which tables may be cached. It does not switch anyt
 
 Both print a note while `cache_max_ttl` is 0, which it is until you set it: with a TTL of 0 nothing is cached. Set it under API, REST, Settings in Studio, or with the admin API, which is what the CLI calls:
 
-PATCH /admin/v1/config/rest Authorization: Bearer <service role key> { "cache_max_ttl": 60, "cache_tables": { "posts": { "enabled": true, "allow_public": false } } } All three fields are optional, and `schema` and `max_rows` are left alone when absent. `cache_max_ttl` is 0 to 86400 seconds. `cache_tables` **replaces the whole map**, so read it with `GET /admin/v1/config/rest` and send back the entries you want to keep. The schema's declaration is a ceiling: a table it does not declare, or declares with `enabled: false`, is switched off and listed in the answer's `adjusted` array, and a `cache_max_ttl` above a declared `maxTtl` is lowered to it. Every Cloud plan runs the cache, Free included. Free's is smaller: 10,000 entries of up to 1,024 bytes each, and no row cache. On Cloud, `push` stores the declaration but does not switch tables on, so enable them in Studio or with this call; against a local or self-hosted stack, `push` and `dev` do it for you.
+`http`:
+
+```http
+PATCH /admin/v1/config/rest
+Authorization: Bearer <service role key>
+
+{ "cache_max_ttl": 60, "cache_tables": { "posts": { "enabled": true, "allow_public": false } } }
+```
+
+All three fields are optional, and `schema` and `max_rows` are left alone when absent. `cache_max_ttl` is 0 to 86400 seconds. `cache_tables` **replaces the whole map**, so read it with `GET /admin/v1/config/rest` and send back the entries you want to keep. The schema's declaration is a ceiling: a table it does not declare, or declares with `enabled: false`, is switched off and listed in the answer's `adjusted` array, and a `cache_max_ttl` above a declared `maxTtl` is lowered to it. Every Cloud plan runs the cache, Free included. Free's is smaller: 10,000 entries of up to 1,024 bytes each, and no row cache. On Cloud, `push` stores the declaration but does not switch tables on, so enable them in Studio or with this call; against a local or self-hosted stack, `push` and `dev` do it for you.
 
 `reset` drops only the tables your schema manages. Sign-ins, Studio users and stored files are kept. It then clears the record of past seed runs, so a `runOnce` seed runs again, and runs the seeds unless you pass `--no-seed`. To start the whole database again, use `supatype dev --reset-db`.
 

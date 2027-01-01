@@ -393,6 +393,8 @@ describe("schema-declared emails", () => {
     expect(isEmailMap(map({ events: [] }))).toBe(false)
     expect(isEmailMap(map({ to: "someone@example.com" }))).toBe(false)
     expect(isEmailMap(map({ when: { status: ["a"] } }))).toBe(false)
+    expect(isEmailMap(map({ perAddressPerDay: 1 }))).toBe(true)
+    expect([0, -1, 1.5, "1", null].map((perAddressPerDay) => isEmailMap(map({ perAddressPerDay })))).toEqual([false, false, false, false, false])
     expect(checkDeployMaps({ emails: map({ events: [] }) })).toHaveProperty("problem")
   })
 })
