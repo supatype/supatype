@@ -7,3 +7,7 @@
 # Windows the checkout gives `#!/usr/bin/env node` a trailing CR and Vite stops on it with
 # "SyntaxError: Invalid or unexpected token" (packages/cli/tests/check-cli-release.test.ts).
 *.mjs text eol=lf
+
+# The server keeps a byte for byte copy of these two, and both sides check a hash of them.
+packages/shared/src/email/blocks.json text eol=lf
+packages/shared/tests/fixtures/email-render.json text eol=lf

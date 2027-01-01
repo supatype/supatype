@@ -42,6 +42,10 @@
       "types": "./dist/mcp-app-tools.d.ts",
       "default": "./dist/mcp-app-tools.js"
     },
+    "./email": {
+      "types": "./dist/email/index.d.ts",
+      "default": "./dist/email/index.js"
+    },
     "./site-rebuilds": {
       "types": "./dist/site-rebuilds.d.ts",
       "default": "./dist/site-rebuilds.js"
