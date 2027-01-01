@@ -124,6 +124,8 @@ const REFUSED: Array<[string, string, string]> = [
   ["empty with a word", `{ on: ["create"]; to: "email"; when: { guests: { empty: "yes" } } }`, "`emails.confirmed.when.guests.empty` must be true or false"],
   ["more than on a text", `{ on: ["create"]; to: "email"; when: { name: { gt: 1 } } }`, "`emails.confirmed.when.name` uses `gt` or `lt`, which need a number field"],
   ["more than a word", `{ on: ["create"]; to: "email"; when: { price: { gt: "lots" } } }`, "`emails.confirmed.when.price` must be a number"],
+  ["a number with too many digits to keep", `{ on: ["create"]; to: "email"; when: { price: { gt: 12345678901234.5678 } } }`, "Put one with more than 15 digits in quotes"],
+  ["a number too large to write out", `{ on: ["create"]; to: "email"; when: { price: { gt: 1e21 } } }`, "Put one with more than 15 digits in quotes"],
   ["a list with a value outside the enum", `{ on: ["create"]; to: "email"; when: { status: { in: ["pending", "done"] } } }`, '`emails.confirmed.when.status` must be one of "pending", "confirmed"'],
   ["a list with a type in it", `{ on: ["create"]; to: "email"; when: { name: { in: ["a", string] } } }`, "`emails.confirmed.when` could not be read"],
   ["a daily number of zero", `{ on: ["create"]; to: "email"; perAddressPerDay: 0 }`, "`emails.confirmed.perAddressPerDay` must be a whole number, 1 or more"],
@@ -194,7 +196,7 @@ describe("the emails manifest map", () => {
   })
 
   it("carries every check", () => {
-    const when = `{ guests: { gt: 10; lt: -1 }; price: { gt: "99.50" }; status: { in: ["pending", "confirmed"]; neq: "pending" }; paid: { neq: true }; name: { in: readonly ["x"] }; startsAt: { empty: true } }`
+    const when = `{ guests: { gt: 10; lt: -1 }; price: { gt: "99.50" }; status: { in: ["pending", "confirmed"]; neq: "pending" }; paid: { neq: true }; name: { in: readonly [first: "x"] }; startsAt: { empty: true } }`
     expect(manifestEmails(extract(schema(one(`{ on: ["update"]; when: ${when}; to: "email" }`))))["booking"]?.["confirmed"]?.when).toEqual({
       guests: { gt: 10, lt: -1 },
       price: { gt: "99.50" },

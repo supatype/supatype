@@ -58,6 +58,7 @@ export const isEmailKey = isOneOf(EMAIL_KEYS)
 const isEmailEvent = isOneOf(EMAIL_EVENTS)
 
 const at = (model: string, path: string): string => `Model "${model}": \`emails.${path}\``
+const whenPath = (model: string, name: string, path: string): string => at(model, `${name}.when.${path}`)
 
 function refuseUnreadable(model: string, parsed: ParsedModelEmails): void {
   if (parsed.unreadable !== undefined) {
@@ -106,12 +107,8 @@ function checkedWhen(model: string, name: string, when: Record<string, ParsedCon
   if (entries.length === 0) {
     throw new Error(`${at(model, `${name}.when`)} is empty. Name a field and its value, or remove it.`)
   }
-  return Object.fromEntries(
-    entries.map(([field, condition]) => [
-      field,
-      assertCondition(condition, (check) => at(model, [name, "when", field, ...(check === undefined ? [] : [check])].join("."))),
-    ]),
-  )
+  const pathOf = (field: string) => (check?: string) => whenPath(model, name, check === undefined ? field : `${field}.${check}`)
+  return Object.fromEntries(entries.map(([field, condition]) => [field, assertCondition(condition, pathOf(field))]))
 }
 
 function assertEntry(model: string, name: string, entry: ParsedModelEmail): ModelEmailAst {
@@ -203,7 +200,7 @@ function checkWhen(facts: EmailFacts): void {
     const kind = kindOf(meta)
     if (!DETAIL_KINDS.has(kind)) refuseKind(facts, "when", field, kind)
     const problem = conditionProblem(condition, kind, meta["values"])
-    if (problem !== undefined) throw new Error(`${at(facts.model, `${facts.name}.when.${field}`)}${problem}`)
+    if (problem !== undefined) throw new Error(whenPath(facts.model, facts.name, field) + problem)
     refuseHidden(facts, "when", field)
   }
 }

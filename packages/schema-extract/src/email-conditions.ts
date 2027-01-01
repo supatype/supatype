@@ -10,8 +10,10 @@ export type ParsedCondition = EmailValue | Record<string, EmailValue | EmailValu
 
 const isEmailCheck = isOneOf(EMAIL_CHECKS)
 
+/** A number JavaScript holds as it was written: one with more than 15 digits is rounded without a word. */
+const keepsItsDigits = (value: number): boolean => /^-?[\d.]+$/.test(String(value)) && String(value).replace(/\D/g, "").length <= 15
 const isNumeric = (value: EmailValue): boolean =>
-  typeof value === "number" ? Number.isFinite(value) : typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value)
+  typeof value === "number" ? keepsItsDigits(value) : typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value)
 const isWholeText = (value: EmailValue): boolean => Number.isSafeInteger(value) || (typeof value === "string" && /^-?\d+$/.test(value))
 
 interface ValueRule {
@@ -22,7 +24,7 @@ interface ValueRule {
 const TEXT: ValueRule = { fits: isString, wanted: "a string" }
 const WHOLE: ValueRule = { fits: (value) => Number.isSafeInteger(value), wanted: "a whole number" }
 const BIG: ValueRule = { fits: isWholeText, wanted: 'a whole number, or one in quotes such as "9007199254740993"' }
-const EXACT: ValueRule = { fits: isNumeric, wanted: 'a number, or one in quotes such as "12.50"' }
+const EXACT: ValueRule = { fits: isNumeric, wanted: 'a number, or one in quotes such as "12.50". Put one with more than 15 digits in quotes' }
 
 const NUMBER_KINDS: Record<string, ValueRule> = {
   integer: WHOLE, smallInt: WHOLE, serial: WHOLE, bigInt: BIG, bigSerial: BIG, decimal: EXACT, money: EXACT,

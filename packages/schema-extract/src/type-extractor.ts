@@ -4589,13 +4589,16 @@ function resolveIndexedAccessRule(
 
 // ─── mcp declaration (app MCP, plan 3.2) ─────────────────────────────────────
 
-/** The members of a tuple type that are all string literals, else null. */
-function stringTuple(node: ts.TypeNode): string[] | null {
+/** A tuple type's members, each read with `read`, or null when it is no tuple or one cannot be read. */
+function readTuple<T extends string | number | boolean>(node: ts.TypeNode, read: (type: ts.TypeNode) => T | null): T[] | null {
   const tuple = ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword ? node.type : node
   if (!ts.isTupleTypeNode(tuple)) return null
-  const names = tuple.elements.map((el) => literalStringType(ts.isNamedTupleMember(el) ? el.type : el))
-  return names.every((name): name is string => name !== null) ? names : null
+  const values = tuple.elements.map((el) => read(ts.isNamedTupleMember(el) ? el.type : el))
+  return values.every((value): value is T => value !== null) ? values : null
 }
+
+/** The members of a tuple type that are all string literals, else null. */
+const stringTuple = (node: ts.TypeNode): string[] | null => readTuple(node, literalStringType)
 
 /** `fields: { only, describe }` of an `mcp` block, as written, and the settings in it that could not be read. */
 function parseMcpFields(node: ts.TypeNode): ParsedModelMcp {
@@ -5134,12 +5137,7 @@ function readMembers<T>(node: ts.TypeNode, read: (type: ts.TypeNode) => T | null
 /** `when: { status: "confirmed"; guests: { gt: 10 }; city: { in: ["Leeds", "York"] } }` as written. */
 function parseEmailWhen(node: ts.TypeNode, sourceFile: ts.SourceFile): Record<string, ParsedCondition> | null {
   const literal = (type: ts.TypeNode): EmailValue | null => parseDefaultLiteral(type, sourceFile) ?? null
-  const check = (type: ts.TypeNode): EmailValue | EmailValue[] | null => {
-    const tuple = ts.isTypeOperatorNode(type) ? type.type : type
-    if (!ts.isTupleTypeNode(tuple)) return literal(type)
-    const values = tuple.elements.map(literal).filter((value) => value !== null)
-    return values.length === tuple.elements.length ? values : null
-  }
+  const check = (type: ts.TypeNode): EmailValue | EmailValue[] | null => literal(type) ?? readTuple(type, literal)
   return readMembers<ParsedCondition>(node, (type) => literal(type) ?? readMembers(type, check))
 }
 
