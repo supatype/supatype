@@ -42,7 +42,9 @@ async function workerWithHook() {
   const hooksRoot = await Deno.makeTempDir({ prefix: "worker-list-hooks-" })
   await Deno.mkdir(`${hooksRoot}/check-title`)
   await Deno.writeTextFile(`${hooksRoot}/check-title/index.ts`, "export default () => new Response(null, { status: 204 })\n")
-  const worker = await startWorker(FUNCTIONS, { ...Deno.env.toObject(), SUPATYPE_HOOKS_ROOT: hooksRoot })
+  // The 404 lists names only in local development (platform-settings.ts, errorDetails).
+  const env = { ...Deno.env.toObject(), SUPATYPE_HOOKS_ROOT: hooksRoot, SUPATYPE_FUNCTIONS_ERROR_DETAILS: "true" }
+  const worker = await startWorker(FUNCTIONS, env)
   const stop = async () => {
     await worker.stop()
     await Deno.remove(hooksRoot, { recursive: true })

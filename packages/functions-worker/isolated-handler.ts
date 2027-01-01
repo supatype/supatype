@@ -2,7 +2,7 @@ import type { Handler } from "./handler-module.ts"
 import { LoadFailedError, WorkerLimitError } from "./function-isolate.ts"
 import type { IsolatePool } from "./isolate-pool.ts"
 import { log } from "./logging.ts"
-import { errorText, jsonError, loadFailure, publicErrorText } from "./responses.ts"
+import { errorText, jsonError, loadFailure, publicErrorText, withRequestId, type FailureAnswer } from "./responses.ts"
 
 /** The status Supabase's platform answers a call it stopped for a resource limit with. */
 export const WORKER_LIMIT_STATUS = 546
@@ -20,15 +20,17 @@ function workerLimitResponse(err: WorkerLimitError, fn: string): Response {
  * that returned that answer. The module is loaded on the first call, so a broken one costs that
  * route a 500, as it always has, and no other route anything.
  */
-export function isolatedHandler(pool: IsolatePool, key: string, routeName: string): Handler {
+export function isolatedHandler(pool: IsolatePool, key: string, routeName: string, failed: FailureAnswer): Handler {
   return async (req, ctx) => {
     try {
       return await pool.fetch(key, req, ctx)
     } catch (err) {
       if (err instanceof WorkerLimitError) return workerLimitResponse(err, routeName)
       if (!(err instanceof LoadFailedError)) throw err
-      log("error", loadFailure(routeName, errorText(err)), { function: routeName })
-      return jsonError("function_load_failed", loadFailure(routeName, publicErrorText(err)), 500)
+      const requestId = ctx.executionId
+      const logged = withRequestId(loadFailure(routeName, errorText(err)), requestId)
+      log("error", logged, { function: routeName, request_id: requestId })
+      return failed("function_load_failed", loadFailure(routeName, publicErrorText(err)), requestId)
     }
   }
 }

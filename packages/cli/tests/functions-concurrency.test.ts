@@ -40,9 +40,13 @@ describe("the functions worker", () => {
     expect(FUNCTIONS_WORKER_SOURCE["function-secrets.ts"]).toContain("Deno.env.delete(ENV_SNAPSHOT_VAR)")
     expect(MAIN).toContain('Deno.env.delete("SUPATYPE_FORWARDING_SECRET")')
     expect(FUNCTIONS_WORKER_SOURCE["env-allowlist.ts"]).toContain("Deno.env.delete(name)")
-    // The one set is the process id, written once at start: it says the worker secret has been taken, and
-    // holds nothing of it, since function code can read what is left here.
-    expect(WORKER.match(/Deno\.env\.set\(.*/g)).toEqual(["Deno.env.set(TAKEN_ENV, String(Deno.pid))"])
+    // Two sets, each once at start and neither holding a secret, since function code can read what is
+    // left here: the process id, which says the worker secret has been taken, and the setting native
+    // dev's entry turns on ahead of the worker (local-development.ts).
+    expect(WORKER.match(/Deno\.env\.set\(.*/g)?.sort()).toEqual([
+      'Deno.env.set("SUPATYPE_FUNCTIONS_ERROR_DETAILS", "true")',
+      "Deno.env.set(TAKEN_ENV, String(Deno.pid))",
+    ])
     expect(MAIN.indexOf("Deno.env.delete(")).toBeLessThan(MAIN.indexOf("internalGate.serve("))
     expect(MAIN.indexOf("\nscrubProcessEnv()")).toBeGreaterThan(-1)
     expect(MAIN.indexOf("\nscrubProcessEnv()")).toBeLessThan(MAIN.indexOf("await loadHandlers(routes)"))
