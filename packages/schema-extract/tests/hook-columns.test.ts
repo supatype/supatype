@@ -88,6 +88,20 @@ describe("after-hook columns", () => {
     })
   })
 
+  // The column is not called team_id, so a rule written against that name has to reach the real one.
+  it("restricts the columns a relation is stored in when the rule names its foreign key", () => {
+    const ast = astFor(`
+import type { Model, Public, RelatedTo, Role, UUID } from "@supatype/types"
+export type Team = Model<{ id: UUID }, { tableName: "teams" }>
+export type Post = Model<{ id: UUID; team: RelatedTo<Team, { columns: ["squad"] }> }, {
+  tableName: "posts"
+  access: { read: Public; fields: { team_id: { read: Role<"admin"> } } }
+  hooks: { afterDelete: "purge" }
+}>
+`)
+    expect(hookTableColumns(ast)["posts"]?.restrictedColumns).toEqual(["squad"])
+  })
+
   it("is empty when no model declares a hook", () => {
     expect(
       hookTableColumns(

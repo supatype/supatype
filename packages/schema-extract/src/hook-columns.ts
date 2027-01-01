@@ -79,11 +79,15 @@ export function primaryKeyOf(model: AstModel): string[] {
 
 /**
  * The column `name` names, as the generated Row type names it, or none for a relation that keeps
- * its key on the other table. A name that is no declared field is already a column (a field rule on
- * a relation is written against its foreign key).
+ * its key on the other table. A rule on a relation may be written against its foreign key
+ * (`author_id`), which stands for every column the relation is stored in, whatever they are called.
+ * Any other name that is no declared field is already a column.
  */
 function columnOf(model: AstModel, name: string): string[] {
   const meta = model.fields[name]
-  if (meta === undefined) return [name]
-  return columnNamesOf(name, meta)
+  if (meta !== undefined) return columnNamesOf(name, meta)
+  const relation = name.replace(/_id$/, "")
+  const relationMeta = model.fields[relation]
+  const stored = relationMeta?.["kind"] === "relation" ? columnNamesOf(relation, relationMeta) : []
+  return stored.length > 0 ? stored : [name]
 }
