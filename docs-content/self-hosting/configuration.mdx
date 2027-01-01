@@ -167,6 +167,13 @@ with its old and new value (a password or key is shown as `***`). This holds for
 leaves the server, whatever the SMTP variables say. The generated file passes only these settings, so
 on a self-hosted stack use `console` or `smtp`.
 
+Two more variables are yours to set in `.env`, for the [emails your schema declares](/docs/schema#emails):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SUPATYPE_MAILER_RECORD_EMAILS` | `false` | `true` sends them through the mail account above. Off, each is recorded and not sent |
+| `SUPATYPE_EMAILS_PER_HOUR` | `100` | The most sent in an hour. What is over it waits, and goes out as the hour frees up |
+
 ### OAuth providers
 
 Declare providers under `auth.providers` in `supatype.config.ts`. The compose file turns each one

@@ -1950,7 +1950,7 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    * `read` rule must also be in `privateDetails`, as must one that `when` compares. `when` takes a
    * value to equal, or checks: `neq`, `gt`, `lt`, `in` and `empty`. Every entry must match.
    *
-   * Declaring an email sends nothing yet: this release records the declaration only.
+   * They are sent only where sending is turned on, and never in local development.
    */
   emails?: ModelEmails<TFields>
   /**

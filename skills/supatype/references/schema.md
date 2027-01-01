@@ -206,7 +206,7 @@ migration.
 
 ## Emails
 
-`emails` in the model options declares email sent when a record is created or changed. **Nothing sends them yet**: `supatype push` checks the block and says so. Do not tell a user their app will send email because of it.
+`emails` in the model options declares email sent when a record is created or changed. **Sending is off by default.** A self-hosted stack turns it on with `SUPATYPE_MAILER_RECORD_EMAILS=true` in `.env` and a mail account in `email`. On Supatype Cloud it is not open to every project yet, and local development never sends. Do not tell a user their app sends email until they have turned it on.
 
 ```typescript
 emails: {

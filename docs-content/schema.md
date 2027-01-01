@@ -56,7 +56,7 @@ The second argument also takes these options:
 | `cache` | Says how reads of the model may be cached |
 | `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](/docs/deploying-your-frontend#content-rebuilds) |
 | `webhooks` | Declares outbound webhooks for the model's committed creates, updates and deletes. Each entry maps a webhook name (unique across models) to `{ on: ["create", "update", "delete"], url, secret }`: `url` is an https URL or an env name written `"env(POST_WEBHOOK_URL)"`, and `secret` is an env name written `"env(POST_WEBHOOK_SECRET)"` holding a Standard Webhooks `whsec_` secret |
-| `emails` | Declares emails sent when a record is created or changed. Nothing sends them yet. See [Emails](#emails) |
+| `emails` | Declares emails sent when a record is created or changed. Sending is off until you turn it on. See [Emails](#emails) |
 | `mcp` | Opts the model in to the [app MCP](/docs/mcp#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
@@ -65,7 +65,9 @@ An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need
 
 <h2 id="emails">Emails</h2>
 
-**Declaring an email sends nothing yet.** `supatype push` checks the declaration and says so.
+**Sending is off until you turn it on.** It uses your project's own mail account, so set up `email` in `supatype.config.ts` first. On a self-hosted stack, set `SUPATYPE_MAILER_RECORD_EMAILS=true` in `.env` and start the stack again: see [Email](/docs/self-hosting/configuration#email). On Supatype Cloud, sending is not open to every project yet. Local development never sends.
+
+An email that comes due while sending is off is recorded, and is not sent later.
 
 ```ts title="schema/index.ts"
 import type { Model, UUID, Email, Int, Public } from "@supatype/types"
