@@ -1716,6 +1716,8 @@ ${composeEnvLines(mailerUrlPathsEnv())}
       SUPATYPE_SMTP_PASS: ${composeSmtpPass(config)}
       SUPATYPE_SMTP_ADMIN_EMAIL: \${SUPATYPE_SMTP_ADMIN_EMAIL:-}
       SUPATYPE_SMTP_SENDER_NAME: \${SUPATYPE_SMTP_SENDER_NAME:-}
+      SUPATYPE_MAILER_RECORD_EMAILS: \${SUPATYPE_MAILER_RECORD_EMAILS:-false}
+      SUPATYPE_EMAILS_PER_HOUR: \${SUPATYPE_EMAILS_PER_HOUR:-100}
       # Resend's key and sender, and SES's sender, from .env. Without these the server had no way
       # to get them and a resend or ses provider fell back to the noop mailer.
 ${composeEnvLines(composeMailerPassthrough(config))}
