@@ -116,11 +116,23 @@ describe("checkout", () => {
     expect(session()["cancel_url"]).toBe("https://worker.test/")
   })
 
+  it("sends buyers back to the address given in Studio, over any setting", async () => {
+    fake.connection = [200, { key: KEY, siteAddress: "https://given.test/shop" }]
+    await buy({}, { SITE_ADDRESS: "https://setting.test" })
+    expect(session()["success_url"]).toBe("https://given.test/shop/")
+  })
+
+  it("uses the setting for a connection that holds no address", async () => {
+    fake.connection = [200, { key: KEY }]
+    await buy({}, { SITE_ADDRESS: "https://setting.test" })
+    expect(session()["success_url"]).toBe("https://setting.test/")
+  })
+
   it("says so when there is no site address", async () => {
     vi.stubEnv("SITE_URL", "")
     const res = await buy({}, { SITE_ADDRESS: undefined })
     expect(res.status).toBe(500)
-    expect(await res.json()).toEqual({ message: "Set SITE_ADDRESS to the address of your site" })
+    expect(await res.json()).toEqual({ message: "The address of the site is not set. Add it to the Stripe connection in Studio, or set SITE_ADDRESS" })
   })
 
   it("sends nothing to Stripe without a key", async () => {

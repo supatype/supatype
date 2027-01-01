@@ -1,9 +1,12 @@
 import type { Env } from "./context.js"
 
-/** The project's own site, which is the only place a buyer is ever sent back to. */
-export function siteAddress(env: Env): string | null {
+/**
+ * The project's own site, which is the only place a buyer is ever sent back to. `given` is the address
+ * from the connection in Studio, which wins over the settings as it is the one a person can see.
+ */
+export function siteAddress(env: Env, given?: string): string | null {
   const address =
-    env["SITE_ADDRESS"] || env["SITE_URL"] || (typeof process === "undefined" ? undefined : process.env["SITE_URL"])
+    given || env["SITE_ADDRESS"] || env["SITE_URL"] || (typeof process === "undefined" ? undefined : process.env["SITE_URL"])
   if (!address || !URL.canParse(address) || !/^https?:/i.test(address)) return null
   return address.replace(/\/+$/, "")
 }

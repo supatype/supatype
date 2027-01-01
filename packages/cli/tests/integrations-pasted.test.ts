@@ -59,10 +59,16 @@ describe("a pasted connection", () => {
   })
 
   it("keeps its own settings off every other connection", () => {
-    for (const key of ["setup", "catchUp", "display"]) {
+    for (const key of ["setup", "catchUp", "display", "siteAddress"]) {
       const fixed = { name: "pay", connection: { obtain: "static", key: "env(K)", baseUrl: "https://x", [key]: "y" } }
       expect(() => compile(fixed)).toThrow(`connection.${key}: is only for obtain: "pasted"`)
     }
+  })
+
+  it("asks for the site's address only when told to", () => {
+    expect(compile(definition({ siteAddress: true }))?.connection).toMatchObject({ siteAddress: true })
+    expect(compile(definition({ siteAddress: false }))?.connection).not.toHaveProperty("siteAddress")
+    expect(refusal({ siteAddress: "https://shop.example.com" })).toThrow("connection.siteAddress: must be true or false")
   })
 
   it("links only to an https page", () => {

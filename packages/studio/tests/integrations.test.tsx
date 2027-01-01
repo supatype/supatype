@@ -4,6 +4,8 @@ import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import { StudioCore } from "../src/StudioCore.js"
 import { AdminClientContext } from "../src/hooks/useAdminClient.js"
+import { PlatformCtx } from "../src/hooks/usePlatform.js"
+import { StaticSiteCtx, type StaticSiteHost } from "../src/lib/static-site-host.js"
 import { Integrations } from "../src/views/Integrations.js"
 import {
   act, advance, button, elementOf, findButton, isolateEachTest, mount, settle, testClient, testConfig, unmount, type Mounted,
@@ -83,10 +85,11 @@ function serve(connections: object[], change: Change = () => Response.json(LIVE)
   }
 }
 
-async function open(): Promise<Mounted> {
+/** Opens the page, inside whatever else a test says surrounds it. */
+async function open(around: (page: React.ReactElement) => React.ReactElement = (page) => page): Promise<Mounted> {
   const view = await mount(
     <MemoryRouter>
-      <AdminClientContext.Provider value={CLIENT}><Integrations /></AdminClientContext.Provider>
+      {around(<AdminClientContext.Provider value={CLIENT}><Integrations /></AdminClientContext.Provider>)}
     </MemoryRouter>,
   )
   await settle()
@@ -310,6 +313,118 @@ describe("a connected integration", () => {
     expect(secretBox(container).value).toBe("")
     expect(document.body.innerHTML).not.toContain(KEY)
     expect(document.body.innerHTML).not.toContain(SECRET)
+  })
+})
+
+describe("the address people are sent back to", () => {
+  const SITE = "https://shop.example.com"
+  const ASKS = { ...NEW, asksSiteAddress: true }
+  const HELD = { ...LIVE, asksSiteAddress: true, siteAddress: SITE }
+  const siteBox = (container: HTMLElement): HTMLInputElement => elementOf(container, "#stripe-site-address", HTMLInputElement)
+  const puts = (server: Server): Call[] => server.calls.filter((call) => call.method === "PUT")
+
+  function hostedAt(address: string, serving = true): StaticSiteHost {
+    const site = { address, mode: "static" as const, staticDir: null, upstream: null, serving, fileCount: 1, totalBytes: 1 }
+    return {
+      useOverview: () => ({ data: site, loading: false, error: null }),
+      useSettings: () => ({ data: null, loading: false, error: null }),
+    }
+  }
+
+  async function openHosted(host: StaticSiteHost, environment?: string): Promise<HTMLElement> {
+    const { container } = await open((page) => (
+      <PlatformCtx.Provider value={{ platformUrl: undefined, projectRef: undefined, environment }}>
+        <StaticSiteCtx.Provider value={host}>{page}</StaticSiteCtx.Provider>
+      </PlatformCtx.Provider>
+    ))
+    return container
+  }
+
+  it("is asked for with the key, and nothing is sent without it", async () => {
+    const server = serve([ASKS], () => Response.json(HELD))
+    const { container } = await open()
+    expect(container.querySelector('label[for="stripe-site-address"]')?.textContent).toBe("Your site address")
+    expect(siteBox(container).value).toBe("")
+    await type(keyBox(container), KEY)
+    expect(button(container, "Connect").disabled).toBe(true)
+    await type(siteBox(container), ` ${SITE} `)
+    await press(container, "Connect")
+    expect(puts(server).map((call) => call.body)).toEqual([JSON.stringify({ key: KEY, siteAddress: SITE })])
+  })
+
+  it("starts as the site this project hosts, and can be another", async () => {
+    const server = serve([ASKS], () => Response.json(HELD))
+    const container = await openHosted(hostedAt("https://hosted.example.com"), "production")
+    expect(siteBox(container).value).toBe("https://hosted.example.com")
+    await type(siteBox(container), "")
+    expect(siteBox(container).value).toBe("")
+    await type(siteBox(container), SITE)
+    await type(keyBox(container), KEY)
+    await press(container, "Connect")
+    expect(puts(server)[0]?.body).toBe(JSON.stringify({ key: KEY, siteAddress: SITE }))
+  })
+
+  it.each([
+    ["on staging, where the host describes production's site", hostedAt("https://hosted.example.com"), "staging"],
+    ["when the host serves no site", hostedAt("https://hosted.example.com", false), undefined],
+  ])("starts empty %s", async (_name, host, environment) => {
+    serve([ASKS])
+    expect(siteBox(await openHosted(host, environment)).value).toBe("")
+  })
+
+  it.each([
+    ["it is not asked for", { ...ASKS, asksSiteAddress: undefined }],
+    ["one is already kept", HELD],
+  ])("does not look the hosted site up when %s", async (_name, connection) => {
+    serve([connection])
+    const host = hostedAt("https://hosted.example.com")
+    const lookup = vi.spyOn(host, "useOverview")
+    await openHosted(host, "production")
+    expect(lookup).not.toHaveBeenCalled()
+  })
+
+  it("is shown once connected and changed on its own, without the key", async () => {
+    const moved = "https://new.example.com"
+    const server = serve([HELD], () => Response.json({ ...HELD, siteAddress: moved }))
+    const { container } = await open()
+    expect(text(container)).toContain(SITE)
+    expect(container.querySelector("input")).toBeNull()
+    await press(container, "Change")
+    expect(siteBox(container).value).toBe(SITE)
+    await type(siteBox(container), moved)
+    server.list({ ...HELD, siteAddress: moved })
+    await press(container, "Save address")
+    expect(puts(server)).toEqual([{ method: "PUT", path: "/integrations/v1/connections/stripe/site-address", body: JSON.stringify({ siteAddress: moved }) }])
+    expect(container.querySelector("input")).toBeNull()
+    expect(text(container)).toContain(moved)
+  })
+
+  it("stays open with what was typed when it is refused", async () => {
+    const message = "That does not look like the address of a site."
+    serve([HELD], refused(400, "bad_site_address", message))
+    const { container } = await open()
+    await press(container, "Change")
+    await type(siteBox(container), "shop")
+    await press(container, "Save address")
+    expect(container.querySelector('[data-ui="error-banner-message"]')?.textContent).toBe(message)
+    expect(siteBox(container).value).toBe("shop")
+  })
+
+  it("is not asked for again with a key that replaces another", async () => {
+    const server = serve([HELD], () => Response.json(HELD))
+    const { container } = await open()
+    await press(container, "Replace key")
+    expect(container.querySelector("#stripe-site-address")).toBeNull()
+    await type(keyBox(container), KEY)
+    await press(container, "Save new key")
+    expect(puts(server)[0]?.body).toBe(JSON.stringify({ key: KEY }))
+  })
+
+  it("is asked for on a connection that has none yet", async () => {
+    serve([{ ...LIVE, asksSiteAddress: true }])
+    const { container } = await open()
+    expect(siteBox(container).value).toBe("")
+    expect(button(container, "Save address").disabled).toBe(true)
   })
 })
 

@@ -24,17 +24,14 @@ import { stripe } from "@supatype/stripe"
 export default stripe()
 ```
 
-Set `SITE_ADDRESS` to your site, such as `https://shop.example.com`, in `functions/.env.local` or with
-`supatype functions env set`. Buyers are only ever sent back there. `SITE_URL` is used when it is not set.
-
 Then run `supatype push`. On a server, also run `supatype functions deploy`: the checkout and billing
 page functions are not live there until you do.
 
 ### Connect Stripe
 
-Open **Integrations** in Studio, choose Stripe and paste a restricted key. Studio lists what the key must be
-allowed to do, and names anything that is missing. The key is checked first, then stored encrypted. Keys are
-only kept when your database's encryption is on.
+Open **Integrations** in Studio, choose Stripe, paste a restricted key and give the address of your site.
+Studio lists what the key must be allowed to do, and names anything that is missing. The key is checked first,
+then stored encrypted. Keys are only kept when your database's encryption is on.
 
 Connecting does the rest for you:
 
@@ -58,6 +55,13 @@ live key. A new key for the same account changes nothing.
 On a laptop Stripe cannot reach your project. Run the `stripe listen` command that Studio shows, and paste the
 `whsec_` secret it prints beside the key. Without it, payments are copied in once a day.
 
+### Your site address
+
+Buyers are only ever sent back to the address you gave, such as `https://shop.example.com`. When Supatype hosts
+your site, the box is filled in for you. To change it later, open Stripe under **Integrations** and choose
+**Change** beside it. The key stays as it is. Each environment has its own connection, so a staging copy has an
+address of its own.
+
 ### What the key needs
 
 | Permission | Level | Used for |
@@ -79,9 +83,10 @@ On a laptop Stripe cannot reach your project. Run the `stripe listen` command th
 
 ### Without Studio
 
-Set `STRIPE_SECRET_KEY` with your functions' values, and `STRIPE_WEBHOOK_SECRET` with the integration's
-secrets. You then make the webhook in Stripe yourself, nothing is copied in, and there is no nightly check. A
-key connected in Studio is used in place of these.
+Set `STRIPE_SECRET_KEY` and `SITE_ADDRESS` with your functions' values, in `functions/.env.local` or with
+`supatype functions env set`, and `STRIPE_WEBHOOK_SECRET` with the integration's secrets. `SITE_URL` is used when
+`SITE_ADDRESS` is not set. You then make the webhook in Stripe yourself, nothing is copied in, and there is no
+nightly check. A key connected in Studio, and the address beside it, are used in place of these.
 
 ## Take a payment
 

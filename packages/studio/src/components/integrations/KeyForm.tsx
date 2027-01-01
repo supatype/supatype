@@ -4,6 +4,7 @@ import type { ConnectionActions } from "../../hooks/useConnectionActions.js"
 import { CopyableString } from "../CopyableString.js"
 import { ErrorBanner } from "../ErrorBanner.js"
 import { Button, Input, Warning } from "../ui.js"
+import { FromHostedSite, SiteAddressField, useSiteAddress } from "./SiteAddress.js"
 
 /** A labelled box for a value that is sent once and never shown. */
 function SecretField({ id, label, value, onChange }: {
@@ -36,21 +37,25 @@ function ListenHelp({ connection }: { connection: Connection }): React.ReactElem
 }
 
 /** The typed values. They are kept when the server refuses them, and dropped once it accepts them. */
-function useKeyFields(actions: ConnectionActions, onSaved: (() => void) | undefined) {
+function useKeyFields({ actions, close }: KeyFormProps, siteStart: string | undefined) {
   const [key, setKey] = useState("")
   const [secret, setSecret] = useState("")
+  const { site, setSite } = useSiteAddress(siteStart ?? "")
+  const asksSite = siteStart !== undefined
+  const incomplete = key.trim() === "" || (asksSite && site.trim() === "")
 
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault()
     const eventSecret = secret.trim()
-    const pasted: PastedKey = { key: key.trim(), ...(eventSecret !== "" && { eventSecret }) }
-    if (pasted.key === "" || !(await actions.connect(pasted))) return
+    const pasted: PastedKey = { key: key.trim(), ...(eventSecret !== "" && { eventSecret }), ...(asksSite && { siteAddress: site.trim() }) }
+    if (incomplete || !(await actions.connect(pasted))) return
     setKey("")
     setSecret("")
-    onSaved?.()
+    setSite(null)
+    close?.onSaved()
   }
 
-  return { key, setKey, secret, setSecret, submit }
+  return { key, setKey, secret, setSecret, site, setSite, asksSite, incomplete, submit }
 }
 
 export interface KeyFormProps {
@@ -87,16 +92,18 @@ function SubmitRow({ actions, empty, close }: {
   )
 }
 
-export function KeyForm({ connection, actions, close }: KeyFormProps): React.ReactElement {
-  const fields = useKeyFields(actions, close?.onSaved)
-  const { integration, encryptionOn, eventsReachable, details } = connection
+/** The form itself. `siteStart` is what the site address box starts with, and there is no box without it. */
+function KeyFields({ of: props, siteStart }: { of: KeyFormProps; siteStart?: string }): React.ReactElement {
+  const { connection, actions, close } = props
+  const fields = useKeyFields(props, siteStart)
+  const { integration, eventsReachable, details } = connection
 
-  if (!encryptionOn) return <EncryptionOff />
   return (
     <form className="space-y-3" onSubmit={(e) => void fields.submit(e)}>
       {close !== undefined && <p className="text-xs text-muted-foreground">The old key keeps working until the new one is accepted.</p>}
       {details?.beforeLeaving !== undefined && <Warning><p>{details.beforeLeaving}</p></Warning>}
       <SecretField id={`${integration}-key`} label={connection.display?.keyName ?? "Key"} value={fields.key} onChange={fields.setKey} />
+      {fields.asksSite && <SiteAddressField integration={integration} value={fields.site} onChange={fields.setSite} />}
       {!eventsReachable && (
         <>
           <ListenHelp connection={connection} />
@@ -104,7 +111,15 @@ export function KeyForm({ connection, actions, close }: KeyFormProps): React.Rea
         </>
       )}
       {actions.keyError !== null && <ErrorBanner message={actions.keyError} />}
-      <SubmitRow actions={actions} empty={fields.key.trim() === ""} close={close} />
+      <SubmitRow actions={actions} empty={fields.incomplete} close={close} />
     </form>
   )
+}
+
+export function KeyForm(props: KeyFormProps): React.ReactElement {
+  const { encryptionOn, asksSiteAddress, connected } = props.connection
+  if (!encryptionOn) return <EncryptionOff />
+  // A key that replaces another keeps the address, which has its own place to be changed.
+  if (asksSiteAddress !== true || connected) return <KeyFields of={props} />
+  return <FromHostedSite>{(start) => <KeyFields of={props} siteStart={start} />}</FromHostedSite>
 }

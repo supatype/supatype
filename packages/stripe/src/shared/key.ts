@@ -5,8 +5,11 @@ import { jsonOf, send } from "./net.js"
 import { serviceHeaders } from "./rest.js"
 import { record, text } from "./values.js"
 
-/** A key, or why there is none, in words that are safe to show. */
-export type KeyAnswer = { key: string } | { reason: string }
+/**
+ * A key, or why there is none, in words that are safe to show. `site` is the address a person gave for
+ * the project's site when they connected the key.
+ */
+export type KeyAnswer = { key: string; site?: string } | { reason: string }
 
 export const NOT_CONNECTED = "Stripe is not connected yet"
 const UNREADABLE: KeyAnswer = { reason: "The Stripe key could not be read" }
@@ -44,8 +47,10 @@ async function ask(ctx: FunctionContext): Promise<KeyAnswer> {
   }
   if (isNotConnected(res.status)) return fromSettings(ctx)
   // Never the setting here: it may be a key to another account than the one that is connected.
-  const key = res.ok ? text(record(await jsonOf(res))["key"]) : null
-  return key === null ? UNREADABLE : { key }
+  const held = res.ok ? record(await jsonOf(res)) : {}
+  const key = text(held["key"]), site = text(held["siteAddress"])
+  if (key === null) return UNREADABLE
+  return site === null ? { key } : { key, site }
 }
 
 export function stripeKey(ctx: FunctionContext): Promise<KeyAnswer> {

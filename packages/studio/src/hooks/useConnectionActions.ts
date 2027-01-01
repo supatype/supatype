@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { useStudioClient } from "../StudioCore.js"
-import { checkNow, connectKey, disconnect, type Connection, type PastedKey } from "../lib/integrations-admin.js"
+import { checkNow, connectKey, disconnect, saveSiteAddress, type Connection, type PastedKey } from "../lib/integrations-admin.js"
 
-export type PendingAction = "connect" | "disconnect" | "check"
+export type PendingAction = "connect" | "disconnect" | "check" | "site"
 
 export interface ConnectionActions {
   pending: PendingAction | null
@@ -16,6 +16,8 @@ export interface ConnectionActions {
   connect: (pasted: PastedKey) => Promise<boolean>
   disconnect: () => void
   checkNow: () => void
+  /** Resolves true when the server accepted the address. */
+  saveSite: (siteAddress: string) => Promise<boolean>
 }
 
 type Runner = Pick<ConnectionActions, "pending" | "error" | "keyError" | "leftover" | "dismissLeftover"> & {
@@ -66,5 +68,6 @@ export function useConnectionActions(integration: string, apply: (answer: Connec
     connect: (pasted) => run("connect", () => connectKey(client, integration, pasted)),
     disconnect: () => void run("disconnect", () => disconnect(client, integration)),
     checkNow: () => void run("check", () => checkNow(client, integration)),
+    saveSite: (siteAddress) => run("site", () => saveSiteAddress(client, integration, siteAddress)),
   }
 }

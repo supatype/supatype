@@ -17,6 +17,7 @@ const CONNECTION: ConnectionDecl = {
   setup: "stripe-setup",
   catchUp: { handler: "stripe-catch-up", every: "24h" },
   baseUrl: "https://api.stripe.com",
+  siteAddress: true,
   display: {
     title: "Stripe",
     summary: "Take one-off and subscription payments on Stripe's own page.",

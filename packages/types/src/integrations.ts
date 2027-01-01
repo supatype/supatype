@@ -120,6 +120,11 @@ export interface ConnectionDecl {
   catchUp?: { handler: string; every: IntegrationDuration }
   /** `obtain: "pasted"` only, and required there. */
   display?: ConnectionDisplay
+  /**
+   * `obtain: "pasted"` only: asks for the address of the project's own site beside the key, for a service
+   * that sends people back to it. Functions get it with the key, as `siteAddress`.
+   */
+  siteAddress?: boolean
   /** Template: {tenant}. */
   keyUrl?: string
   /** Templates: {tenant} {subjectToken}. */
@@ -318,6 +323,7 @@ export interface ConnectionSpec {
   setup?: string
   catchUp?: { handler: string; everySeconds: number }
   display?: ConnectionDisplay
+  siteAddress?: true
   keyUrl?: string
   exchange?: { form: Record<string, Value> }
   renew?: { form: Record<string, Value>; beforeSeconds: number; keepAliveSeconds?: number; finalStatus: number[] }

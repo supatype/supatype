@@ -19,8 +19,8 @@ async function admit(req: Request, ctx: FunctionContext, handle: Handle): Promis
   if (user === null) return reply(401, "Sign in first")
   const held = await stripeKey(ctx)
   if (!("key" in held)) return reply(503, held.reason)
-  const site = siteAddress(ctx.env)
-  if (site === null) return reply(500, "Set SITE_ADDRESS to the address of your site")
+  const site = siteAddress(ctx.env, held.site)
+  if (site === null) return reply(500, "The address of the site is not set. Add it to the Stripe connection in Studio, or set SITE_ADDRESS")
   return handle(ctx, { user, site, body: record(await jsonOf(req)) })
 }
 

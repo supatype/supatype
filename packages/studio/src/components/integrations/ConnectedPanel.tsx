@@ -4,6 +4,7 @@ import type { ConnectionActions } from "../../hooks/useConnectionActions.js"
 import { formatUtc } from "../../lib/schedule-words.js"
 import { Button, ConfirmButton, Warning, type DestructiveQuestion } from "../ui.js"
 import { KeyForm } from "./KeyForm.js"
+import { SiteAddress } from "./SiteAddress.js"
 
 function disconnectQuestion(connection: Connection): DestructiveQuestion {
   const lost = connection.details?.beforeLeaving
@@ -98,6 +99,7 @@ export function ConnectedPanel({ connection, actions, email }: ConnectedPanelPro
   return (
     <div className="space-y-3">
       {details?.facts !== undefined && <Facts facts={details.facts} />}
+      {connection.asksSiteAddress === true && <SiteAddress connection={connection} actions={actions} />}
       {details?.notices?.map((notice) => <Warning key={notice}><p>{notice}</p></Warning>)}
       {eventSecret === "none" && <NoSecretWarning reachable={eventsReachable} />}
       <p className="text-xs text-muted-foreground">{connectedLine(connection.connectedAt, email)}</p>

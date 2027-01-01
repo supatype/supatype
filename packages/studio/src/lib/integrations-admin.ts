@@ -32,6 +32,8 @@ const statusShape = {
     lastError: optional(isString),
   })),
   leftover: optional(isBoolean),
+  asksSiteAddress: optional(isBoolean),
+  siteAddress: optional(isString),
 }
 
 type WireStatus = FromShape<typeof statusShape>
@@ -47,6 +49,7 @@ export const titleOf = ({ display, integration }: Connection): string => display
 export interface PastedKey {
   key: string
   eventSecret?: string
+  siteAddress?: string
 }
 
 const isDisplay: Guard<ConnectionDisplay> = isShape({
@@ -100,6 +103,11 @@ const pathOf = (integration: string): string => `/${encodeURIComponent(integrati
 
 export function connectKey(client: SupatypeClient, integration: string, pasted: PastedKey): Promise<Connection> {
   return requestStatus(client, pathOf(integration), { method: "PUT", body: JSON.stringify(pasted) })
+}
+
+/** Changes where people are sent back to, and leaves the key alone. */
+export function saveSiteAddress(client: SupatypeClient, integration: string, siteAddress: string): Promise<Connection> {
+  return requestStatus(client, `${pathOf(integration)}/site-address`, { method: "PUT", body: JSON.stringify({ siteAddress }) })
 }
 
 export function disconnect(client: SupatypeClient, integration: string): Promise<Connection> {
