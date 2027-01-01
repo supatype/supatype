@@ -259,6 +259,7 @@ export interface ModelEmailAst {
   when?: Record<string, string | number | boolean>
   details?: string[]
   privateDetails?: string[]
+  perAddressPerDay?: number
 }
 
 /** The `emails` declaration on a model, keyed by project-unique email name. */
