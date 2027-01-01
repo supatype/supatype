@@ -5,10 +5,12 @@
 #
 # A compile that asks for it also prints the project's generated client, and a models-only request
 # prints models.ts from an admin document. @supatype/client and @supatype/common are built for their
-# types alone and are not in the image.
+# types alone, and @supatype/cli to build the feature package: none of the three is in the image.
 #
 # The image carries the extractor and the one @supatype/types it depends on (in /app/node_modules); the
-# project's own types version is not an input. It runs as a non-root user with a read-only root filesystem, no
+# project's own types version is not an input. Beside them is @supatype/stripe as it is published, so a
+# sent schema can use it (src/compile-packages.ts): its files are read and never run, and are not
+# installed with their own dependencies. It runs as a non-root user with a read-only root filesystem, no
 # network and /tmp as the only place it writes. The entrypoint is the compile entry:
 #   --request-dir <dir>   read the gzipped request parts from <dir> (Cloud mounts it read-only)
 # with no argument it reads plain JSON from stdin. The answer is the last line of stdout.
@@ -29,14 +31,24 @@ RUN corepack enable
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ts-reset.d.ts ./
 COPY scripts ./scripts
+# What the CLI's build writes into its source from.
+COPY release ./release
+COPY docs/llms-full.txt ./docs/
+COPY packages/functions-worker ./packages/functions-worker
+COPY packages/cli ./packages/cli
+COPY packages/stripe ./packages/stripe
 COPY packages/types ./packages/types
 COPY packages/shared ./packages/shared
 COPY packages/client ./packages/client
 COPY packages/common ./packages/common
 COPY packages/schema-extract ./packages/schema-extract
-RUN pnpm install --frozen-lockfile --filter "@supatype/schema-extract..."
-RUN pnpm --filter "@supatype/schema-extract..." build
+RUN pnpm install --frozen-lockfile --filter "@supatype/schema-extract..." --filter "@supatype/stripe..."
+RUN pnpm --filter "@supatype/schema-extract..." --filter "@supatype/stripe..." build
 RUN pnpm --filter @supatype/schema-extract deploy --legacy --prod /out
+# Packed, so the image holds the files npm would install and no others.
+RUN pnpm -C packages/stripe pack --pack-destination /tmp/pack \
+    && mkdir -p /out/node_modules/@supatype/stripe \
+    && tar -xzf /tmp/pack/*.tgz -C /out/node_modules/@supatype/stripe --strip-components=1
 
 FROM node:22-bookworm-slim
 COPY --from=build /out /app

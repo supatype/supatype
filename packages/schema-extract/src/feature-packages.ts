@@ -31,6 +31,8 @@ export interface FeaturePackage {
   starters: string
   /** Its own functions that run with the service role key. */
   serviceRole: string[]
+  /** Its integration definitions, compiled when it was built. Older packages have none. */
+  integrations?: string
 }
 
 /** `@supatype/stripe/schema` as its package name, when it is a feature package's schema. */
@@ -60,7 +62,7 @@ export function readFeaturePackage(root: string): FeaturePackage {
   if (feature["feature"] !== FEATURE_CONTRACT) {
     throw new Error(`${name} ${version} was made for another version of the Supatype CLI. Install matching versions of both.`)
   }
-  const folder = (key: string): string => {
+  const inside = (key: string): string => {
     const path = feature[key]
     const found = isString(path) ? resolveInside(root, path) : undefined
     if (found === undefined) throw new Error(`${name} ${version}: supatype.${key} in its package.json is not a path inside the package`)
@@ -71,10 +73,11 @@ export function readFeaturePackage(root: string): FeaturePackage {
     name,
     version,
     root,
-    schema: folder("schema"),
-    handlers: { hooks: folder("hooks"), functions: folder("functions") },
-    starters: folder("starters"),
+    schema: inside("schema"),
+    handlers: { hooks: inside("hooks"), functions: inside("functions") },
+    starters: inside("starters"),
     serviceRole: Array.isArray(serviceRole) ? serviceRole.filter(isString) : [],
+    ...(feature["integrations"] !== undefined && { integrations: inside("integrations") }),
   }
 }
 

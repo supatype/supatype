@@ -1,0 +1,5 @@
+# For packages/schema-extract/Dockerfile only. The image installs and builds for itself, and a local
+# machine's installs and build output would be copied over that.
+**/node_modules
+**/dist
+**/*.tsbuildinfo

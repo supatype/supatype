@@ -79,12 +79,28 @@ export type ConfigAnswer = { config: Record<string, unknown> } | { config_error:
 /** The answer to a config-only request: the config or why there is none, and no schema parts. */
 export type ConfigOnlyOutcome = { ok: true; configOnly: true } & ConfigAnswer
 
+/** Everything one feature package brings, for the control plane to deploy with the schema. */
+export interface CompiledPackage {
+  name: string
+  version: string
+  /** Handler name to its one-module source, as are the next two. */
+  hooks: Record<string, string>
+  functions: Record<string, string>
+  /** Hooks written once, which are the project's own from then on. */
+  starters: Record<string, string>
+  /** The functions that run with the service role key. */
+  serviceRole: string[]
+  /** Compiled definitions, as the CLI sends them in `integrations`. */
+  integrations: Record<string, object>
+}
+
 /**
  * On success `reachedFiles` is the sorted `/` paths of the sent files the entry reached through imports
  * (and `sqlFile` references), the entry included. A sent file that is not reached is never stored.
+ * `packages` is there only when the schema uses a feature package.
  */
 export type CompileOutcome =
-  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[]; client?: string }
+  | { ok: true; ast: unknown; hookDeploy: HookDeployShape; warnings: string[]; compilerVersion: string; reachedFiles: string[]; client?: string; packages?: CompiledPackage[] }
   | { ok: false; error: CompileRefusal; message: string; diagnostics: Diagnostic[] }
 
 /**

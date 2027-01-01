@@ -24,7 +24,17 @@ describe("what the platform reads", () => {
       functions: "./dist/functions",
       starters: "./starters/hooks",
       serviceRole: ["stripe-checkout", "stripe-portal"],
+      integrations: "./dist/integrations.json",
     })
+  })
+
+  it("ships the definition compiled as a push sends it", () => {
+    const compiled = record(record(JSON.parse(source("dist/integrations.json")))["stripe"])
+    expect(compiled["name"]).toBe("stripe")
+    // A push sends durations as seconds and secrets by name, which the written definition does not.
+    expect(record(record(compiled["connection"])["catchUp"])["everySeconds"]).toBe(86_400)
+    expect(record(record(compiled["events"])["signature"])["secret"]).toEqual({ env: ["STRIPE_WEBHOOK_SECRET"] })
+    expect(record(record(compiled["events"])["handlers"])["invoice.paid"]).toBe("stripe-event")
   })
 
   it.each([
