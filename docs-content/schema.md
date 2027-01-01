@@ -67,7 +67,34 @@ An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need
 
 **Declaring an email sends nothing yet.** `supatype push` checks the declaration and says so.
 
-`import type { Model, UUID, Email, Int, Public } from "@supatype/types" export type Booking = Model<{ id: UUID name: string email: Email guests: Int status: "pending" | "confirmed" }, { access: { create: Public } emails: { bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] } newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] } } }>` SettingMeans `on``"create"`, `"update"` or both. Required `to`An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required `when`Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields `details`The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields `privateDetails`A field with a `read` rule is refused in `details` and `when` unless it is also listed here Each email name is unique across models.
+```ts title="schema/index.ts"
+import type { Model, UUID, Email, Int, Public } from "@supatype/types"
+
+export type Booking = Model<{
+  id: UUID
+  name: string
+  email: Email
+  guests: Int
+  status: "pending" | "confirmed"
+}, {
+  access: { create: Public }
+  emails: {
+    bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] }
+    newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] }
+  }
+}>
+```
+
+| Setting | Means |
+| --- | --- |
+| `on` | `"create"`, `"update"` or both. Required |
+| `to` | An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required |
+| `when` | Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields |
+| `details` | The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields |
+| `privateDetails` | A field with a `read` rule is refused in `details` and `when` unless it is also listed here |
+| `perAddressPerDay` | How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is 5 for a field and has no limit for `env(NAME)` |
+
+Each email name is unique across models.
 
 <h2 id="fields">Field types</h2>
 

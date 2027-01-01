@@ -167,7 +167,8 @@
 
     <h2 id="emails">Emails</h2>
     <p><strong>Declaring an email sends nothing yet.</strong> <code>supatype push</code> checks the declaration and says so.</p>
-    <pre><code>import type { Model, UUID, Email, Int, Public } from "@supatype/types"
+    <div class="cb"><div class="cb-bar"><span>schema/index.ts</span><button type="button" class="cb-copy">Copy</button></div>
+<pre>import type { Model, UUID, Email, Int, Public } from "@supatype/types"
 
 export type Booking = Model&lt;{
   id: UUID
@@ -181,8 +182,8 @@ export type Booking = Model&lt;{
     bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] }
     newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] }
   }
-}&gt;</code></pre>
-    <table>
+}&gt;</pre></div>
+    <div class="tbl"><table>
       <thead><tr><th>Setting</th><th>Means</th></tr></thead>
       <tbody>
         <tr><td><code>on</code></td><td><code>"create"</code>, <code>"update"</code> or both. Required</td></tr>
@@ -190,8 +191,9 @@ export type Booking = Model&lt;{
         <tr><td><code>when</code></td><td>Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields</td></tr>
         <tr><td><code>details</code></td><td>The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields</td></tr>
         <tr><td><code>privateDetails</code></td><td>A field with a <code>read</code> rule is refused in <code>details</code> and <code>when</code> unless it is also listed here</td></tr>
+        <tr><td><code>perAddressPerDay</code></td><td>How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is 5 for a field and has no limit for <code>env(NAME)</code></td></tr>
       </tbody>
-    </table>
+    </table></div>
     <p>Each email name is unique across models.</p>
 
     <h2 id="fields">Field types</h2>

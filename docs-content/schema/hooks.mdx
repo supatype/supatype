@@ -322,25 +322,33 @@ that arrives by itself is a save of its own and is one call.
 ### Very large saves wait in a queue
 
 A save of more than 10 calls, which is more than 1,000 rows at the default size, would hold up everything
-behind it in the change log. So it goes into a queue. This needs server 2.41 or later. An older server
+behind it in the change log. So it goes into a queue. This needs server 2.42 or later. An older server
 sends every part before it reads on, so hooks, outbound webhooks, emails and content rebuilds for later
 changes all wait, and a restart starts the save again from part 1.
 
 - The save is stored, compressed, in your project's own database, in `auth.hook_saves` and
-  `auth.hook_save_parts`, and removed once it has been sent.
-- At most two calls are made at once across all queued saves.
+  `auth.hook_save_parts`. Each part is removed once it has been sent. A small record that the save was
+  sent, with none of its rows, stays for a day.
+- The parts of one save go out one at a time, in order. Two hooks are sent queued saves at once, and hooks
+  that are not answering have two places of their own, so they do not hold up the rest.
 - Everything else carries on: other hooks, outbound webhooks, emails and content rebuilds.
 - A restart carries on from the next part. Only a call that was in flight can be sent again, with the
   same `deliveryId`.
-- At most 128 MB, as compressed, is stored at a time. Past that, a large save is sent straight from the
-  change log, and later changes wait until it is done.
+- At most 128 MB, as compressed, is stored at a time, or an eighth of Postgres's `max_slot_wal_keep_size`
+  where that is less. Past that, or when the two tables cannot be used, a large save is sent straight from
+  the change log, and later changes wait until it is done.
 
-A save of 10 calls or fewer goes straight out and is never queued.
+A save of 10 calls or fewer goes straight out, unless it has to wait behind a large one.
+
+If you run your own server, let the queue empty before you go back to a version older than 2.42.
+`supatype doctor` shows what is waiting. An older server leaves queued saves where they are until the newer
+one is back.
 
 #### Later saves on the same table wait
 
 A later save on the **same table** for the **same function** waits behind a queued one, so the import's
-older values do not arrive after a newer one.
+older values do not arrive after a newer one. It is stored in the queue too. Once the large save is sent,
+up to 8 of the small ones behind it go out at a time.
 
 Without that wait, this could happen. An import sets 50,000 prices to 10, and is still being sent when
 someone changes one product's price to 12. The 12 reaches your hook at once, and then the part holding
