@@ -1,3 +1,17 @@
+# Upgrading to Supatype 0.38.1: deployed functions keep error text in the log
+
+On a deployed project, a function that threw or did not load used to answer with the error's own text.
+It now answers with a general message and a `request_id`. Find that ID in the function's log to see the
+error. This applies to Supatype Cloud and to `supatype self-host compose up`.
+
+- **An app that shows or matches the old `message`** has to change. To send a caller a message, return a
+  response from the function. It is sent as it is.
+- **An app that reads `available` from the `404`** for an unknown function has to stop. It is gone.
+- **The codes stay the same:** `function_error`, `function_load_failed` and `not_found`.
+- **`supatype dev` and `supatype functions serve`** still answer with the error's text.
+- **A sign-in that uses PKCE** must send `S256`. The Supatype client already does. The `plain` method is
+  refused.
+
 # Upgrading to Supatype 0.38.0: large saves reach after-hooks in parts
 
 An `afterChange` or `afterDelete` hook used to get every row of a transaction in one call, however many

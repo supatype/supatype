@@ -124,6 +124,15 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-38-1">0.38.1</h2>
+    <p class="pre-release">1 January 2027</p>
+    <ul>
+      <li><strong>Deployed functions keep error text in the log.</strong> A function that throws or does not load now answers with a general message and a <code>request_id</code>, which is on the error's log line. An app that read the old <code>message</code>, or the list of functions in the <code>404</code>, has to change. <code>supatype dev</code> still shows the text.</li>
+      <li>A hook handler that throws now logs its error. Push once to apply this to a project.</li>
+      <li>PKCE sign-ins accept only <code>S256</code>, which the Supatype client already sends.</li>
+      <li>OAuth discovery lists the scopes the server really grants, and works at the addresses clients look for on a custom domain.</li>
+    </ul>
+
     <h2 id="v0-38-0">0.38.0</h2>
     <p class="pre-release">1 January 2027</p>
     <ul>
