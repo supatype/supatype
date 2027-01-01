@@ -72,7 +72,7 @@ async function write(
   if (Object.keys(body).length === 0) return { id: recordId, error: null }
   if (model.versions?.drafts === true) {
     const drafted = await createDraft(client, model, recordId, body)
-    return drafted.error === null ? { id: recordId, error: null } : { id: null, error: { message: drafted.error } }
+    return drafted.error === null ? { id: recordId, error: null } : { id: null, error: drafted.error }
   }
   const result = await whereRecord(client.from(model.tableName).update(body), model, recordId)
   if (result.error !== null) return { id: null, error: result.error }

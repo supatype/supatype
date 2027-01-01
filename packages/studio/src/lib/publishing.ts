@@ -27,6 +27,7 @@ import {
 } from "./record-key.js"
 import { keepsAggregateVersions, restoreToVersion } from "./aggregate-versions.js"
 import { contentChanged } from "./content-changes.js"
+import type { RefusalInput } from "./database-refusal.js"
 
 /**
  * The publishing operations, as calls rather than as SQL.
@@ -433,10 +434,10 @@ async function call(
   client: SupatypeClient,
   fn: string,
   params: Record<string, unknown>,
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   const result = await client.rpc(fn, params, { schema: RPC_SCHEMA })
   if (result.error === null) contentChanged()
-  return { error: result.error?.message ?? null }
+  return { error: result.error }
 }
 
 /**
@@ -450,9 +451,9 @@ async function callRecord(
   fn: string,
   recordId: string,
   params: Record<string, unknown> = {},
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   const ref = recordRef(model, recordId)
-  if (ref === null) return { error: idDoesNotFit(model) }
+  if (ref === null) return { error: { message: idDoesNotFit(model) } }
   return call(client, fn, { model_table: model.tableName, ...ref, ...params })
 }
 
@@ -462,7 +463,7 @@ export function createDraft(
   model: ModelConfig,
   recordId: string,
   data: Record<string, unknown>,
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   return callRecord(client, model, "create_draft", recordId, { data })
 }
 
@@ -474,7 +475,7 @@ export async function saveDrafts(
   client: SupatypeClient,
   model: ModelConfig,
   edit: { recordIds: string[]; data: Record<string, unknown>; publish: boolean },
-): Promise<{ error: RecordError | null }> {
+): Promise<Outcome> {
   const records = edit.recordIds.map((id) => recordIdOnWire(model, id))
   if (records.some((record) => record === null)) return { error: { message: idDoesNotFit(model) } }
   const params = { model_table: model.tableName, record_ids: records, data: edit.data, publish: edit.publish }
@@ -502,18 +503,16 @@ export function snapshotLiveRow(
   client: SupatypeClient,
   model: ModelConfig,
   recordId: string,
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   return createDraft(client, model, recordId, {})
 }
 
-/** Why a write was refused, with the field it names when the server named one. */
-export interface RecordError {
-  message: string
-  field?: string | undefined
-  /** The SQLSTATE, when the server sent one. */
-  code?: string | undefined
-  /** Postgres's detail line, which names the columns of a unique violation. */
-  details?: string | undefined
+/** Why a write was refused: what the server answered with, as `explainRefusal` reads it. */
+export type RecordError = RefusalInput
+
+/** How an act on a record ended: nothing wrong, or why it was refused. */
+export interface Outcome {
+  error: RecordError | null
 }
 
 /** A record just created: its id, or why it was not. */
@@ -608,7 +607,7 @@ export function publish(
   model: ModelConfig,
   recordId: string,
   options?: { version?: number; locales?: string[] },
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   return callRecord(client, model, "publish", recordId, {
     ...(options?.version !== undefined && { version: options.version }),
     ...(options?.locales !== undefined && { locales: options.locales }),
@@ -621,7 +620,7 @@ export function unpublish(
   model: ModelConfig,
   recordId: string,
   locales?: string[],
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   return callRecord(client, model, "unpublish", recordId, {
     ...(locales !== undefined && { locales }),
   })
@@ -639,10 +638,16 @@ export function restoreVersion(
   model: ModelConfig,
   recordId: string,
   version: number,
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   // A model without drafts brings its children back too, which only the aggregate restore does.
-  if (keepsAggregateVersions(model)) return restoreToVersion(client, model, recordId, { version })
+  if (keepsAggregateVersions(model)) return restoreAggregate(client, model, recordId, version)
   return callRecord(client, model, "restore_version", recordId, { version })
+}
+
+/** `restoreToVersion`, whose refusal is only a message, as the other acts answer. */
+async function restoreAggregate(client: SupatypeClient, model: ModelConfig, recordId: string, version: number): Promise<Outcome> {
+  const { error } = await restoreToVersion(client, model, recordId, { version })
+  return { error: error === null ? null : { message: error } }
 }
 
 /** Put a time on a pending edit. Publishing happens when it arrives, not now. */
@@ -652,7 +657,7 @@ export function schedulePublish(
   recordId: string,
   at: Date,
   options?: { version?: number; locales?: string[] },
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   return callRecord(client, model, "schedule_publish", recordId, {
     at: at.toISOString(),
     ...(options?.version !== undefined && { version: options.version }),
@@ -666,7 +671,7 @@ export function unschedulePublish(
   model: ModelConfig,
   recordId: string,
   options?: { version?: number; locales?: string[] },
-): Promise<{ error: string | null }> {
+): Promise<Outcome> {
   return callRecord(client, model, "unschedule_publish", recordId, {
     ...(options?.version !== undefined && { version: options.version }),
     ...(options?.locales !== undefined && { locales: options.locales }),

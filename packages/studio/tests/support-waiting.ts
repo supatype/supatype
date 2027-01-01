@@ -109,7 +109,7 @@ export function serveVersions(served: Served): Sent {
       await Promise.resolve()
       flying -= 1
       const refusal = served.refusals?.[String(body["record_id"])]
-      return refusal === undefined ? Response.json({}) : Response.json({ message: refusal }, { status: 400 })
+      return refusal === undefined ? Response.json({}) : Response.json({ code: "42501", message: refusal }, { status: 403 })
     }
     sent.reads.push(url)
     const rows = served.tables[url.pathname.split("/").at(-1) ?? ""]

@@ -9,6 +9,7 @@ import {
   snapshotLiveRow,
   unpublish,
   unschedulePublish,
+  type Outcome,
   type PublishingState,
 } from "../lib/publishing.js"
 import { explainRefusal } from "../lib/database-refusal.js"
@@ -49,7 +50,7 @@ export interface PublishActions {
   unpublish: (locales?: string[]) => void
 }
 
-type Step = (id: string) => Promise<{ error: string | null }>
+type Step = (id: string) => Promise<Outcome>
 
 /**
  * What an act needs before its steps run: `save` writes unsaved edits (or records a history-less
@@ -65,6 +66,11 @@ interface Context {
   editor: RecordEditor
 }
 
+/** How far an act got: the record it reached, and why it stopped there. */
+interface Ran extends Outcome {
+  id: string | null
+}
+
 /**
  * The record to act on, with a version to act from.
  *
@@ -73,7 +79,7 @@ interface Context {
  * a record with no version ("Save a draft first"), and `unpublish` on a localized model would strip
  * the only copy of its content.
  */
-async function prepare(ctx: Context, mode: Prepare): Promise<{ id: string | null; error: string | null }> {
+async function prepare(ctx: Context, mode: Prepare): Promise<Ran> {
   if (ctx.recordId === undefined || (mode === "save" && ctx.editor.dirty)) {
     // A refused save reports itself in the form's own banner, beside the field it names.
     return { id: await ctx.editor.persist(), error: null }
@@ -119,7 +125,7 @@ export function usePublishActions(
       .then((outcome) => {
         // A publish copies the draft into the live row, where the table's constraints hold, so its
         // refusals are the database's and are said in the editor's words like a save's.
-        if (outcome.error !== null) setError(explainRefusal({ message: outcome.error }, target.model.fields, {}).banner)
+        if (outcome.error !== null) setError(explainRefusal(outcome.error, target.model.fields, {}).banner)
         if (outcome.id !== null) editor.onChanged(outcome.id, reloadForm)
         else editor.resume?.()
       })
@@ -139,7 +145,7 @@ async function runSteps(
   ctx: Context,
   mode: Prepare,
   steps: Step[],
-): Promise<{ id: string | null; error: string | null }> {
+): Promise<Ran> {
   const prepared = await prepare(ctx, mode)
   if (prepared.id === null) return prepared
   for (const step of steps) {

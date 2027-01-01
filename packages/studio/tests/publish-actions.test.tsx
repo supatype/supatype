@@ -91,7 +91,7 @@ function serve(served: Served): void {
     if (init?.method === "DELETE") {
       deletes.push(url)
       const refusal = served.deleteRefusal
-      return refusal === undefined ? Response.json([]) : Response.json({ message: refusal }, { status: 403 })
+      return refusal === undefined ? Response.json([]) : Response.json({ code: "42501", message: refusal }, { status: 403 })
     }
     if (url.includes("/posts_versions")) return Response.json(served.versions)
     if (url.includes("/posts")) return Response.json([served.row])
@@ -433,5 +433,13 @@ describe("a publish the database refuses", () => {
     await pressPrimary("Publish changes")
     const alert = document.body.querySelector('[data-ui="error-banner-message"]')?.textContent
     expect(alert).toBe("title is required")
+  })
+
+  it("says a publish hook's own words", async () => {
+    const rpcRefusal = { fn: "publish", body: { message: "Add a price before publishing" } }
+    await show({ versions: [versionRow(2), live(1)], row: { id: "r1" }, rpcRefusal })
+    await pressPrimary("Publish changes")
+    const alert = document.body.querySelector('[data-ui="error-banner-message"]')?.textContent
+    expect(alert).toBe("Add a price before publishing")
   })
 })

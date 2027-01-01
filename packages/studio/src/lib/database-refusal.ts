@@ -1,5 +1,5 @@
 import type { FieldConfig } from "../config.js"
-import { SQLSTATE, sqlstateInMessage, unquoteColumn } from "./database-error.js"
+import { SQLSTATE, sqlstateInMessage, sqlstateOf, unquoteColumn } from "./database-error.js"
 import { countOf } from "@supatype/shared/model-labels"
 import { linkColumns } from "./relation-link.js"
 import { escapeRegExp } from "./utils.js"
@@ -11,17 +11,25 @@ import { widgetFor } from "./widget-input.js"
  * Postgres words a refusal for whoever wrote the schema: `null value in column "slug" of relation
  * "speaker" violates not-null constraint`. Somebody saving a speaker needs "Slug is required" under
  * the slug input. Each kind of refusal a save can meet is told apart by its SQLSTATE, or by its
- * wording when the code did not travel (an RPC answer passes the message alone), and said plainly.
+ * wording when no code travelled with it, and said plainly.
  * The server's own text is kept as `details`, behind a toggle, for whoever has to look further.
+ *
+ * A hook's refusal is already written for the person saving, so it is shown as it came. It is told
+ * from a database error by what it lacks: see `isOwnWords`.
  */
 
 /** A write the server refused: its message, and what came with it. */
 export interface RefusalInput {
   message: string
+  /** The field it is about, when the server named one. */
   field?: string | undefined
+  /** The SQLSTATE, when the server sent one, or a hook's own code. */
   code?: string | undefined
+  /** Postgres's detail line, which names the columns of a unique violation. */
   details?: string | undefined
   hint?: string | undefined
+  /** The HTTP status of the answer; absent when the write never got one. */
+  status?: number | undefined
 }
 
 /** How a refusal is shown: the field and the words under it, the banner, and the raw text. */
@@ -208,24 +216,54 @@ const BY_CODE: Record<string, Explainer> = {
   [SQLSTATE.insufficientPrivilege]: permission,
 }
 
-const BY_WORDING: ReadonlyArray<readonly [RegExp, Explainer]> = [
+type Wording = ReadonlyArray<readonly [RegExp, Explainer]>
+
+/** The Studio gateway's own refusals, which carry no code and are worded here all the same. */
+const GATEWAY_WORDING: Wording = [
+  [/^Studio cannot change /, studioProtected],
+  [/^Cannot change .+ on ".+": it is the record's key/, keyGuard],
+  [/^Studio role "|service_role required/, studioRole],
+]
+
+const BY_WORDING: Wording = [
   [/violates not-null constraint/, notNull],
   [/violates unique constraint/, unique],
   [/violates check constraint/, check],
   [/violates foreign key constraint/, foreignKey],
   [/invalid input (?:syntax|value) for/, invalidInput],
   [/value too long for type/, tooLong],
-  [/^Studio cannot change /, studioProtected],
-  [/^Cannot change .+ on ".+": it is the record's key/, keyGuard],
-  [/^Studio role "|service_role required/, studioRole],
+  ...GATEWAY_WORDING,
   [/permission denied|not permitted|row-level security/, permission],
   [/invalid geometry/i, geometry],
 ]
 
+/** A PostgREST error code. Not the `PGRST<status>` the client makes up for an answer with no code. */
+const POSTGREST_CODE = /^PGRST(?:\d{3}|X\d{2})$/
+
+/** What the client says for an answer that had no words, such as a proxy's error page. */
+const NO_WORDS: ReadonlySet<string> = new Set(["Error", "Request failed", "PostgREST error"])
+
+/**
+ * Whether a refusal is in words meant for the person saving: a hook's, or the server's own. That is
+ * a 4xx with a message and nothing a database error carries: no SQLSTATE or PostgREST code (a
+ * hook's own `code` is neither), no detail line and no hint. Anything else may be raw SQL text.
+ */
+function isOwnWords({ status, code, details, hint, message }: RefusalInput): boolean {
+  if (status === undefined || status < 400 || status >= 500) return false
+  if (details || hint || NO_WORDS.has(message) || sqlstateInMessage(message) !== null) return false
+  if (code === undefined || code === `PGRST${status}`) return true
+  return sqlstateOf({ code }) === null && !POSTGREST_CODE.test(code)
+}
+
+function wordedBy(wording: Wording, message: string): Explainer | undefined {
+  return wording.find(([pattern]) => pattern.test(message))?.[1]
+}
+
 function explainerFor(error: RefusalInput): Explainer | undefined {
+  if (isOwnWords(error)) return wordedBy(GATEWAY_WORDING, error.message)
   const code = error.code ?? sqlstateInMessage(error.message) ?? undefined
   const coded = code === undefined ? undefined : BY_CODE[code]
-  return coded ?? BY_WORDING.find(([pattern]) => pattern.test(error.message))?.[1]
+  return coded ?? wordedBy(BY_WORDING, error.message)
 }
 
 /** The server's own text, kept for the details toggle. */
@@ -240,9 +278,11 @@ export function explainRefusal(
   values: Record<string, unknown>,
 ): Explained {
   const explainer = explainerFor(error)
-  if (explainer === undefined && error.field !== undefined) {
-    // A field validator's refusal: already in the project's own words, about the field it names.
-    return { field: error.field, message: error.message, banner: error.message, details: null }
+  if (explainer === undefined && (error.field !== undefined || isOwnWords(error))) {
+    // A hook's or a field validator's refusal: already in the project's own words, about the field
+    // it names, when it names one.
+    const field = error.field ?? null
+    return { field, message: field === null ? null : error.message, banner: error.message, details: null }
   }
   const found = explainer?.({ error, fields, values }) ?? {}
   const details = rawText(error)
