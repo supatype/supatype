@@ -6,6 +6,7 @@
  */
 
 import { FUNCTION_ENTRY_FILE, functionRouteName } from "./routes.ts"
+import { runtime } from "./runtime.ts"
 
 export interface DiscoveredRoute {
   name: string
@@ -33,7 +34,7 @@ function isInside(root: string, path: string): boolean {
  */
 async function contained(realRoot: string, path: string): Promise<string | undefined> {
   try {
-    const real = await Deno.realPath(path)
+    const real = await runtime.fs.realPath(path)
     return isInside(realRoot, real) ? real : undefined
   } catch {
     return undefined
@@ -42,7 +43,7 @@ async function contained(realRoot: string, path: string): Promise<string | undef
 
 async function entryKind(path: string): Promise<"dir" | "file" | undefined> {
   try {
-    const info = await Deno.stat(path)
+    const info = await runtime.fs.stat(path)
     return info.isDirectory ? "dir" : info.isFile ? "file" : undefined
   } catch {
     return undefined
@@ -66,13 +67,13 @@ async function routeFor(realRoot: string, root: string, entry: string): Promise<
 export async function discoverRoutes(root: string, single?: string): Promise<DiscoveredRoute[]> {
   const out: DiscoveredRoute[] = []
 
-  // The catch has to wrap the *iteration*: `Deno.readDir` returns its iterable without touching the
-  // filesystem, so a missing directory raises NotFound on the first `next()`, not here. A root that
-  // does not exist is ordinary, a project with functions but no hooks has no hooks directory, and
-  // letting it throw would fail startup and take that project's working functions down with it.
+  // The catch has to wrap the *iteration*: the runtime's readDir returns its iterable without
+  // touching the filesystem, so a missing directory raises on the first `next()`, not here. A root
+  // that does not exist is ordinary, a project with functions but no hooks has no hooks directory,
+  // and letting it throw would fail startup and take that project's working functions down with it.
   try {
-    const realRoot = await Deno.realPath(root)
-    for await (const entry of Deno.readDir(root)) {
+    const realRoot = await runtime.fs.realPath(root)
+    for await (const entry of runtime.fs.readDir(root)) {
       // Hidden entries include the `..data` and `..<timestamp>` a ConfigMap mount adds beside the
       // links; both hold the same functions the links already reach, so loading them doubles every one.
       if (entry.name.startsWith("_") || entry.name.startsWith(".")) continue
@@ -82,7 +83,7 @@ export async function discoverRoutes(root: string, single?: string): Promise<Dis
       if (route !== undefined && (!single || route.name === single)) out.push(route)
     }
   } catch (err) {
-    if (!(err instanceof Deno.errors.NotFound)) throw err
+    if (!runtime.fs.isNotFound(err)) throw err
   }
 
   return out.sort((a, b) => a.name.localeCompare(b.name))

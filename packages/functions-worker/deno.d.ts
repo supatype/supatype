@@ -14,6 +14,8 @@ interface DenoEnv {
 declare namespace Deno {
   const env: DenoEnv
   const args: string[]
+  /** The URL of the main module, which is how the runtime tells a run script from an import. */
+  const mainModule: string
 
   type PermissionState = "granted" | "denied" | "prompt"
 

@@ -1,3 +1,5 @@
+import { runtime } from "./runtime.ts"
+
 /**
  * The process environment function code may see, and the scrub that enforces it.
  *
@@ -71,12 +73,12 @@ function deletable(name: string): boolean {
 
 /** The variables function code may see, as they are now: what an isolate's own `process.env` starts with. */
 export function allowedEnv(): Record<string, string> {
-  return Object.fromEntries(Object.entries(Deno.env.toObject()).filter(([name]) => envNameAllowed(name)))
+  return Object.fromEntries(Object.entries(runtime.env.toObject()).filter(([name]) => envNameAllowed(name)))
 }
 
 /** Deletes every variable off the allowlist from this process's environment. */
 export function scrubProcessEnv(): void {
-  for (const name of Object.keys(Deno.env.toObject())) {
-    if (deletable(name) && !envNameAllowed(name)) Deno.env.delete(name)
+  for (const name of Object.keys(runtime.env.toObject())) {
+    if (deletable(name) && !envNameAllowed(name)) runtime.env.delete(name)
   }
 }

@@ -9,6 +9,7 @@
  * by {@link drainGraceMs}. SIGINT (Ctrl+C in dev or `functions serve`) and a second signal while
  * draining exit at once: someone at a terminal is not kept waiting.
  */
+import { runtime } from "./runtime.ts"
 
 /**
  * How long in-flight requests get to finish when nothing says otherwise: under the 5 s the dev
@@ -31,17 +32,17 @@ export function drainGraceMs(value: string | undefined): number {
   return Math.min(Number(text), MAX_DRAIN_GRACE_MS)
 }
 
-/** What stopping needs of Deno, replaceable in tests. */
+/** What stopping needs of the runtime, replaceable in tests. */
 export interface StopHooks {
   os: string
   addSignalListener(signal: "SIGTERM" | "SIGINT", handler: () => void): void
   exit(code: number): void
 }
 
-const DENO_HOOKS: StopHooks = {
-  os: Deno.build.os,
-  addSignalListener: (signal, handler) => Deno.addSignalListener(signal, handler),
-  exit: (code) => Deno.exit(code),
+const RUNTIME_HOOKS: StopHooks = {
+  os: runtime.os,
+  addSignalListener: (signal, handler) => runtime.signals.addSignalListener(signal, handler),
+  exit: (code) => runtime.exit(code),
 }
 
 /** `drain()`, or `graceMs`, whichever ends first; the timer is cleared either way. */
@@ -63,8 +64,8 @@ async function drainWithin(drain: () => Promise<void>, graceMs: number): Promise
  */
 export function exitOnStop(
   drain: () => Promise<void>,
-  hooks: StopHooks = DENO_HOOKS,
-  graceMs = drainGraceMs(Deno.env.get("SUPATYPE_FUNCTIONS_DRAIN_MS")),
+  hooks: StopHooks = RUNTIME_HOOKS,
+  graceMs = drainGraceMs(runtime.env.get("SUPATYPE_FUNCTIONS_DRAIN_MS")),
 ): void {
   if (hooks.os === "windows") return
   let draining = false

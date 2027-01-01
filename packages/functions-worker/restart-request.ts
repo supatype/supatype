@@ -15,6 +15,7 @@
  * only its closure still holds the value.
  */
 import process from "node:process"
+import { runtime } from "./runtime.ts"
 
 export const RESTART_REQUEST = "supatype:restart-worker"
 const TOKEN_ENV = "SUPATYPE_WORKER_RESTART_TOKEN"
@@ -32,13 +33,12 @@ function ends(event: Event): boolean {
  * behind the listeners functions added, so it sees whether one of them handled the error.
  */
 export function askForRestartAtEnd(): () => void {
-  const token = Deno.env.get(TOKEN_ENV) ?? ""
-  Deno.env.delete(TOKEN_ENV)
+  const token = runtime.env.get(TOKEN_ENV) ?? ""
+  runtime.env.delete(TOKEN_ENV)
   if (token === "") return () => undefined
   // Begins with a line break, since a function may have written half a line.
   const line = new TextEncoder().encode(`\n${RESTART_REQUEST} ${token}\n`)
-  const write = Deno.stdout.writeSync.bind(Deno.stdout)
-  const ask = (): void => void write(line)
+  const ask = (): void => void runtime.writeStdout(line)
   const onCrash = (event: Event): void => {
     if (ends(event)) ask()
   }

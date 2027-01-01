@@ -9,6 +9,7 @@
  * handlers.
  */
 import { parseEnvText } from "./dotenv.ts"
+import { runtime } from "./runtime.ts"
 
 export interface FunctionEnvSnapshot {
   /** Raw `.env.<name>.local` text by normalized path. */
@@ -106,7 +107,7 @@ export function isFunctionManagedFile(name: string): boolean {
 
 async function readOptional(path: string): Promise<string | undefined> {
   try {
-    return await Deno.readTextFile(path)
+    return await runtime.fs.readTextFile(path)
   } catch {
     return undefined
   }
@@ -114,7 +115,7 @@ async function readOptional(path: string): Promise<string | undefined> {
 
 async function entryNames(dir: string): Promise<string[]> {
   try {
-    const entries = await Array.fromAsync(Deno.readDir(dir))
+    const entries = await Array.fromAsync(runtime.fs.readDir(dir))
     return entries.map((entry) => entry.name)
   } catch {
     return []
