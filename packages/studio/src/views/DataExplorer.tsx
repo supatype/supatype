@@ -555,9 +555,9 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   const columns = currentTable?.columns ?? []
 
   /** Report a refused write in plain words, placed on the column it names; the explanation, for a form. */
-  const refuse = (error: RefusalInput, values: Record<string, unknown>): Explained => {
+  const refuse = (error: RefusalInput, values: Record<string, unknown>, lead?: string): Explained => {
     const explained = explainRefusal(error, columnFields(columns), values)
-    setRowsError(explained.banner)
+    setRowsError(lead === undefined ? explained.banner : `${lead} ${explained.banner}`)
     rowsProblem.setDetails(explained.details)
     return explained
   }
@@ -716,7 +716,7 @@ export function DataExplorer({ initialTable }: { initialTable?: string }): React
   // A record created but not published still closes the form: sending it again would make a second.
   const handleNewRecord = async (record: Record<string, unknown>, choice: SaveChoice | undefined): Promise<Explained | null> => {
     const outcome = await insertRow(client, { table: selectedTable, model: tableModel }, record, choice)
-    const refused = outcome.error === null ? null : refuse(outcome.error, record)
+    const refused = outcome.error === null ? null : refuse(outcome.error, record, outcome.lead)
     if (!outcome.created) return refused
     setShowNewRecord(false)
     if (outcome.drafted && outcome.error === null) {

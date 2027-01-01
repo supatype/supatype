@@ -176,7 +176,10 @@ function useDuplicate(model: ModelConfig, record: RecordEditorState, onNavigate:
       const outcome = await duplicateRecord(client, model, record.values)
       if (outcome.kind === "created") onNavigate(recordHref(model, outcome.id))
       else if (outcome.kind === "needsInput") onNavigate(`/models/${model.name}/create`, outcome.draft)
-      else record.refusal.setError(outcome.message)
+      else {
+        record.refusal.setError(outcome.message)
+        record.refusal.setDetails(outcome.details ?? null)
+      }
     } catch (err) {
       record.refusal.setError(err instanceof Error ? err.message : "Failed to duplicate")
     }

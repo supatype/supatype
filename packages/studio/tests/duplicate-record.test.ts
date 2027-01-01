@@ -95,7 +95,7 @@ describe("Duplicate", () => {
   it("passes any other refusal through as it came", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ code: "42501", message: "permission denied" }, { status: 403 }))
     const outcome = await duplicateRecord(testClient({ url: URL_BASE }), MODEL, { id: "t1", title: "A" })
-    expect(outcome).toEqual({ kind: "failed", message: "permission denied" })
+    expect(outcome).toEqual({ kind: "failed", message: "You do not have permission to make this change.", details: "permission denied" })
   })
 })
 

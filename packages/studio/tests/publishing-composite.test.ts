@@ -11,6 +11,7 @@ import {
   snapshotLiveRow,
   unpublish,
   unschedulePublish,
+  type Outcome,
 } from "../src/lib/publishing.js"
 import {
   keyObject,
@@ -89,7 +90,7 @@ describe("naming a record to the publishing functions", () => {
 })
 
 describe("every publishing call on a composite model", () => {
-  const calls: Array<[string, (sent: Sent[]) => Promise<{ error: string | null }>, Record<string, unknown>]> = [
+  const calls: Array<[string, (sent: Sent[]) => Promise<Outcome>, Record<string, unknown>]> = [
     ["create_draft", (s) => createDraft(recording(s), COMPOSITE, ID, { role: "x" }), { data: { role: "x" } }],
     ["create_draft", (s) => snapshotLiveRow(recording(s), COMPOSITE, ID), { data: {} }],
     ["publish", (s) => publish(recording(s), COMPOSITE, ID, { version: 2, locales: ["en"] }), { version: 2, locales: ["en"] }],
@@ -121,7 +122,7 @@ describe("every publishing call on a composite model", () => {
       await schedulePublish(client, COMPOSITE, "acme", new Date()),
       await unschedulePublish(client, COMPOSITE, "acme"),
     ]
-    expect(results.map((r) => r.error)).toEqual(Array(6).fill("This record's id does not fit the key of Membership"))
+    expect(results.map((r) => r.error)).toEqual(Array(6).fill({ message: "This record's id does not fit the key of Membership" }))
     expect(sent).toEqual([])
   })
 

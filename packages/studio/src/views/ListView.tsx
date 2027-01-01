@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useContext } from "react"
 import { Header } from "../components/Header.js"
 import { PublishChangesButton } from "../components/PublishChangesButton.js"
-import { ErrorBanner } from "../components/ErrorBanner.js"
+import { ErrorBanner, type ErrorBannerProps } from "../components/ErrorBanner.js"
+import { explainRefusal, type RefusalInput } from "../lib/database-refusal.js"
 import { useAdminClient } from "../hooks/useAdminClient.js"
 import { useLocale } from "../hooks/useLocale.js"
 import { getLocalizedFieldValue } from "../lib/localized-field.js"
@@ -159,11 +160,13 @@ function nextSort(prev: ListOrder | null, column: string): ListOrder | null {
   return prev.ascending ? { column, ascending: false } : null
 }
 
+type DeleteProblem = Pick<ErrorBannerProps, "message" | "details">
+
 /** Asks before deleting the ticked rows, then deletes them; a refused row stays ticked with why. */
-function useBulkDelete(model: ModelConfig, selection: RowSelection, freshness: ListFreshness): { error: string | null; run: () => Promise<void> } {
+function useBulkDelete(model: ModelConfig, selection: RowSelection, freshness: ListFreshness): { error: DeleteProblem | null; run: () => Promise<void> } {
   const client = useAdminClient()
   // Its own state, not the read's error: the refetch after a delete clears that one before it starts.
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<DeleteProblem | null>(null)
   // A refused row stays selected and the reason is shown: the client returns the error rather than
   // throwing, and ignoring it made a delete a policy or foreign key refused look like it worked.
   const run = async (): Promise<void> => {
@@ -171,7 +174,7 @@ function useBulkDelete(model: ModelConfig, selection: RowSelection, freshness: L
     if (selected.size === 0) return
     const refused = await deleteRows(client, model, selected)
     setSelected(new Set(refused.keys()))
-    setError(refusalMessage(refused, selected.size))
+    setError(deleteProblem(model, refused, selected.size))
     contentChanged()
     freshness.refresh()
   }
@@ -196,7 +199,7 @@ export function ListView({ model, onNavigate }: ListViewProps): React.ReactEleme
       <ListHeader model={model} onNavigate={onNavigate} />
       <ListToolbar model={model} search={{ searchable: searchable.length > 0, text: query.search, set: (search) => { setQuery((q) => ({ ...q, search, page: 0 })) } }} state={{ freshness, loading: list.loading, selection, deleteRun: bulkDelete.run }} />
       {list.error && <div className="mb-4"><ErrorBanner message={list.error} /></div>}
-      {bulkDelete.error && <div className="mb-4"><ErrorBanner message={bulkDelete.error} /></div>}
+      {bulkDelete.error && <div className="mb-4"><ErrorBanner {...bulkDelete.error} /></div>}
       <ListTable model={model} list={list} view={{ query, onSort: (column) => { setQuery((q) => ({ ...q, sort: nextSort(q.sort, column) })) }, selection, onNavigate }} />
       <ListPaging page={query.page} hasNext={list.rows.length >= PAGE_SIZE} onPage={(page) => { setQuery((q) => ({ ...q, page })) }} />
     </div>
@@ -441,20 +444,21 @@ async function deleteRows(
   client: SupatypeClient,
   model: ModelConfig,
   ids: ReadonlySet<string>,
-): Promise<Map<string, string>> {
-  const refused = new Map<string, string>()
+): Promise<Map<string, RefusalInput>> {
+  const refused = new Map<string, RefusalInput>()
   for (const id of ids) {
     const { error } = await whereRecord(client.from(model.tableName).delete(), model, id)
-    if (error) refused.set(id, error.message)
+    if (error) refused.set(id, error)
   }
   return refused
 }
 
 /** What to tell the user about a delete, or null when every row went. */
-function refusalMessage(refused: ReadonlyMap<string, string>, asked: number): string | null {
-  const [first] = refused.values()
-  if (first === undefined) return null
-  return `${refused.size} of ${asked} could not be deleted: ${first}`
+function deleteProblem(model: ModelConfig, refused: ReadonlyMap<string, RefusalInput>, asked: number): DeleteProblem | null {
+  const [error] = refused.values()
+  if (error === undefined) return null
+  const first = explainRefusal(error, model.fields, {})
+  return { message: `${refused.size} of ${asked} could not be deleted: ${first.banner}`, details: first.details }
 }
 
 const MUTED = "text-muted-foreground"
