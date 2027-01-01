@@ -7,7 +7,7 @@ import { isJsonObject, isOneOf, parseJsonObject } from "@supatype/shared"
 import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { resolveRelationColumns } from "./relation-columns.js"
-import { HOOK_EVENTS, isAfterHookEvent } from "./hook-events.js"
+import { DEFAULT_ROWS_PER_CALL, HOOK_EVENTS, MAX_ROWS_PER_CALL, isAfterHookEvent } from "./hook-events.js"
 import { assertMcpIsServable, assertToolPrefixesAreUnique, type ParsedMcpChild, type ParsedModelChildren, type ParsedModelMcp } from "./model-mcp.js"
 import { assertChildrenAreServable, resolveModelChildren } from "./model-mcp-children.js"
 import { assertSourceShape } from "./model-source.js"
@@ -2718,7 +2718,7 @@ function parseModelMeta(
     searchFields: resolveSearchFields(literal.searchable, fields, modelName),
     indexes: parseModelIndexes(metaArg, sourceFile, modelName, fields, resolveCtx),
     constraints: parseModelConstraints(metaArg, sourceFile, modelName, fields, resolveCtx),
-    hooks: parseModelHooks(metaArg, sourceFile),
+    hooks: parseModelHooks(metaArg, sourceFile, modelName),
     validators: parseModelValidators(metaArg, sourceFile, modelName, fields),
     // Always present, possibly undefined: a conditional spread here infers the key away entirely
     // and the caller cannot destructure it. emitModel is what decides whether it reaches the AST.
@@ -3029,6 +3029,8 @@ interface ParsedModelHook {
   onUnavailable?: "reject" | "log"
   /** An after-hook's `columns: "all"`; absent means the default, `"safe"`. */
   columns?: "all"
+  /** An after-hook's own number of rows a call; absent means the server's default. */
+  rowsPerCall?: number
 }
 
 /**
@@ -3075,7 +3077,7 @@ function parseModelValidators(
       )
     }
 
-    const parsed = parseModelHookValue(member.type, sourceFile)
+    const parsed = parseModelHookValue(member.type, sourceFile, { model: modelName, path: `validate.${field}`, afterHook: false })
     if (parsed === null) {
       throw new Error(
         `Model "${modelName}": the validator for "${field}" must be a function name, or an object ` +
@@ -3101,6 +3103,7 @@ function parseModelValidators(
 function parseModelHooks(
   metaArg: ts.TypeNode | undefined,
   sourceFile: ts.SourceFile,
+  modelName: string,
 ): Record<string, ParsedModelHook> {
   if (!metaArg || !ts.isTypeLiteralNode(metaArg)) return {}
 
@@ -3116,17 +3119,48 @@ function parseModelHooks(
     const event = getPropertyName(member.name)
     if (!event || !(HOOK_EVENTS as readonly string[]).includes(event)) continue
 
-    const parsed = parseModelHookValue(member.type, sourceFile, isAfterHookEvent(event))
+    const parsed = parseModelHookValue(member.type, sourceFile, {
+      model: modelName,
+      path: `hooks.${event}`,
+      afterHook: isAfterHookEvent(event),
+    })
     if (parsed !== null) hooks[event] = parsed
   }
   return hooks
 }
 
-/** A hook or validator entry; `columns` is read only when `afterHook`, the one place it means anything. */
+/** Where a hook or validator entry is, for a message, and whether it is an after-hook. */
+interface HookPlace {
+  model: string
+  /** The entry, such as `hooks.afterChange`. */
+  path: string
+  afterHook: boolean
+}
+
+/**
+ * An after-hook's `rowsPerCall`. Refused here, which fails the push, rather than left for the server
+ * to bring into range: a hook written for 5,000 rows a call should not find out in production.
+ */
+function parseRowsPerCall(node: ts.TypeNode, place: HookPlace): number {
+  const named = `Model "${place.model}": \`${place.path}.rowsPerCall\``
+  if (!place.afterHook) {
+    throw new Error(`${named} has no meaning: only an after-hook's rows are sent in several calls. Remove it.`)
+  }
+  const value = ts.isLiteralTypeNode(node) && ts.isNumericLiteral(node.literal) ? Number(node.literal.text) : NaN
+  if (!Number.isInteger(value) || value < 1 || value > MAX_ROWS_PER_CALL) {
+    throw new Error(
+      `${named} must be a whole number from 1 to ${MAX_ROWS_PER_CALL}. It is how many rows one call carries, ` +
+        `${DEFAULT_ROWS_PER_CALL} when left out. A save with more rows is sent in several calls.`,
+    )
+  }
+  return value
+}
+
+/** A hook or validator entry; `columns` is read only for an after-hook, the one place it means anything. */
 function parseModelHookValue(
   node: ts.TypeNode,
   sourceFile: ts.SourceFile,
-  afterHook = false,
+  place: HookPlace,
 ): ParsedModelHook | null {
   const literal = literalStringType(node)
   if (literal !== null) {
@@ -3138,6 +3172,7 @@ function parseModelHookValue(
   let timeout: number | undefined
   let onUnavailable: "reject" | "log" | undefined
   let allColumns = false
+  let rowsPerCall: number | undefined
 
   for (const member of node.members) {
     if (!ts.isPropertySignature(member) || !member.type) continue
@@ -3151,7 +3186,9 @@ function parseModelHookValue(
       const value = literalStringType(member.type)
       if (value === "reject" || value === "log") onUnavailable = value
     } else if (key === "columns") {
-      allColumns = afterHook && literalStringType(member.type) === "all"
+      allColumns = place.afterHook && literalStringType(member.type) === "all"
+    } else if (key === "rowsPerCall") {
+      rowsPerCall = parseRowsPerCall(member.type, place)
     }
   }
 
@@ -3161,6 +3198,7 @@ function parseModelHookValue(
     ...(timeout !== undefined && { timeout }),
     ...(onUnavailable !== undefined && { onUnavailable }),
     ...(allColumns && { columns: "all" as const }),
+    ...(rowsPerCall !== undefined && { rowsPerCall }),
   }
 }
 

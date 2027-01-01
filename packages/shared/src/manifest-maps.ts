@@ -12,6 +12,8 @@ export interface ManifestHookEntry {
   function: string
   timeout?: number
   onUnavailable?: "reject" | "log"
+  /** The most rows one after-hook call carries. Absent means the server's default. */
+  rowsPerCall?: number
 }
 
 /** One table's cache declaration, as the manifest carries it. */
@@ -430,6 +432,7 @@ const isHookEntry = isShape({
   function: isString,
   timeout: optional(isNumber),
   onUnavailable: optional(isOneOf(["reject", "log"])),
+  rowsPerCall: optional(isNumber),
 })
 
 /** A hook or validator map: every entry names its function. */

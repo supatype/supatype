@@ -2389,8 +2389,11 @@ export type ModelHookOptions = {
   readonly onUnavailable?: "reject" | "log"
 }
 
-/** A before-hook: it sees the request, not the stored row, so it has no `columns` to choose. */
-export type BeforeModelHook = string | (ModelHookOptions & { readonly columns?: never })
+/**
+ * A before-hook: it sees the request, not the stored row, so it has no `columns` to choose, and is
+ * called once for each request, so it has no `rowsPerCall`.
+ */
+export type BeforeModelHook = string | (ModelHookOptions & { readonly columns?: never; readonly rowsPerCall?: never })
 
 /** An after-hook: a function name, or that name with per-hook options. */
 export type AfterModelHook = string | AfterModelHookOptions
@@ -2402,6 +2405,14 @@ export type AfterModelHookOptions = ModelHookOptions & {
    * and will not pass it on to someone who could not read it.
    */
   readonly columns?: "safe" | "all"
+  /**
+   * The most rows one call carries, from 1 to 1000. Default 100. A save with more rows is sent in
+   * several calls, in order, and `ctx.part` says which one each is. A call also never carries more
+   * than 1 MB of rows, unless one row alone is larger.
+   *
+   * A call with more rows takes longer, so raise `timeout` with this.
+   */
+  readonly rowsPerCall?: number
 }
 
 /** Shorthand for singleton globals, `Model<Fields, GlobalMeta<Fields>>`. */
