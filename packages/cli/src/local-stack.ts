@@ -36,8 +36,11 @@ export function isProjectDatabase(
   if (usesExternalDatabase(config)) return false
   if (databaseUrl === undefined) return true
   if (resolveRuntimeProvider(config) !== "docker") return sameDatabase(databaseUrl, connectionString(config, undefined, cwd))
-  const port = composeDbHostPort(cwd, composeRenderMode(cwd, config.project.name))
-  return isDevDatabaseUrl(databaseUrl, devDatabaseIdentity(cwd), { port })
+  const identity = devDatabaseIdentity(cwd)
+  // The port depends on how the stack runs, which Docker is asked. A database elsewhere is not ours
+  // whatever it answers, so a machine with no Docker can still be told so.
+  if (!isDevDatabaseUrl(databaseUrl, identity)) return false
+  return isDevDatabaseUrl(databaseUrl, identity, { port: composeDbHostPort(cwd, composeRenderMode(cwd, config.project.name)) })
 }
 
 /**

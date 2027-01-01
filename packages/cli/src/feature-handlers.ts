@@ -164,7 +164,7 @@ function removeHandler(path: string): void {
   if (readdirSync(dirname(path)).length === 0) rmdirSync(dirname(path))
 }
 
-function markPendingReload(cwd: string): void {
+export function markPendingReload(cwd: string): void {
   mkdirSync(join(cwd, ".supatype"), { recursive: true })
   writeFileSync(join(cwd, ".supatype", PENDING_RELOAD), "")
 }

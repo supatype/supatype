@@ -10,14 +10,15 @@
  */
 import { restartComposeFunctionsWorker, type ComposeWorkerTarget } from "./dev-functions-watch.js"
 import { enterLocalStack } from "./dev-session-lock.js"
-import { clearPendingReload, isReloadPending } from "./feature-handlers.js"
+import { DockerNotResponding } from "./docker-exec.js"
+import { clearPendingReload, isReloadPending, markPendingReload } from "./feature-handlers.js"
 import type { SupatypeProjectConfig } from "./project-config.js"
 import { writeAppliedAstArtifacts } from "./applied-ast-artifacts.js"
 import { devApiKeys } from "./dev-api-keys.js"
 import { isProjectDatabase, projectStackUrl } from "./local-stack.js"
 import { resolveRuntimeProvider } from "./project-config.js"
 import { runDockerComposeQuietly, selfHostComposePaths } from "./self-host-compose.js"
-import { info } from "./ui/messages.js"
+import { info, warn } from "./ui/messages.js"
 
 /** Restarts the stack's worker when the push `written` changed anything it loads; no-op otherwise. */
 export async function reloadHooksWorker(
@@ -53,9 +54,30 @@ export async function removeLeftoverWorker(
  * applied the schema and stopped there, so a hook it had just declared did not run until a push.
  */
 export async function finishDirectApply(cwd: string, config: SupatypeProjectConfig, ast: unknown, databaseUrl: string): Promise<void> {
-  const written = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: isProjectDatabase(cwd, config, databaseUrl) })
+  const { own, baseUrl, unanswered } = directApplyStack(cwd, config, databaseUrl)
+  const written = writeAppliedAstArtifacts(cwd, config, ast, { rowCacheEnv: own })
   for (const line of written.lines) info(line)
-  const baseUrl = projectStackUrl(cwd, config, databaseUrl)
+  if (unanswered && written.workerModulesWritten) markPendingReload(cwd)
   if (baseUrl === undefined || resolveRuntimeProvider(config) !== "docker") return
   await reloadHooksWorker(cwd, config, written, { baseUrl, anonKey: devApiKeys(cwd).anonKey })
+}
+
+/**
+ * Whether `databaseUrl` is the project's own stack's, and where that stack answers. The schema is
+ * already applied when this is asked, so a Docker that is missing or silent must not fail the
+ * command: the stack is left alone, and the next push or `up` brings its worker up to date.
+ */
+function directApplyStack(
+  cwd: string,
+  config: SupatypeProjectConfig,
+  databaseUrl: string,
+): { own: boolean; baseUrl: string | undefined; unanswered: boolean } {
+  try {
+    const own = isProjectDatabase(cwd, config, databaseUrl)
+    return { own, baseUrl: own ? projectStackUrl(cwd, config, databaseUrl) : undefined, unanswered: false }
+  } catch (error) {
+    if (!(error instanceof DockerNotResponding)) throw error
+    warn(`The schema was applied. Docker did not respond (${error.reason}), so a running local stack was not updated. Once Docker answers, run \`supatype push\`.`)
+    return { own: false, baseUrl: undefined, unanswered: true }
+  }
 }
