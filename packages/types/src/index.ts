@@ -2431,9 +2431,15 @@ export type ModelHookOptions = {
 
 /**
  * A before-hook: it sees the request, not the stored row, so it has no `columns` to choose, and is
- * called once for each request, so it has no `rowsPerCall`.
+ * called once for each request, so it has no `rowsPerCall` or `waitForLargeSaves`.
  */
-export type BeforeModelHook = string | (ModelHookOptions & { readonly columns?: never; readonly rowsPerCall?: never })
+export type BeforeModelHook =
+  | string
+  | (ModelHookOptions & {
+      readonly columns?: never
+      readonly rowsPerCall?: never
+      readonly waitForLargeSaves?: never
+    })
 
 /** An after-hook: a function name, or that name with per-hook options. */
 export type AfterModelHook = string | AfterModelHookOptions
@@ -2453,6 +2459,15 @@ export type AfterModelHookOptions = ModelHookOptions & {
    * A call with more rows takes longer, so raise `timeout` with this.
    */
   readonly rowsPerCall?: number
+  /**
+   * Whether a later save on the same table waits while a very large one (more than 10 calls) is
+   * still being sent to this function. Default `true`. With `false`, later ordinary saves go
+   * straight out, so the hook may receive an older row after a newer one. Other large saves for
+   * this hook still go one after another.
+   *
+   * Set `false` only for a hook that reads the row again, or only counts or notifies.
+   */
+  readonly waitForLargeSaves?: boolean
 }
 
 /** Shorthand for singleton globals, `Model<Fields, GlobalMeta<Fields>>`. */

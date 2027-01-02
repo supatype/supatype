@@ -201,9 +201,9 @@ What you can rely on:
 - **Each part is retried on its own.** A part that fails does not send the others again.
 - **`ctx.saveId` is the same for every part** of one save, and `ctx.deliveryId` is different for each.
 
-**A very large save holds later ones back.** The change log is read in order, so hooks, outbound webhooks
-and content rebuilds for later changes wait until every part has been sent. 100,000 rows are 1,000 calls,
-which is about 17 minutes for a hook that takes a second over each. Make the hook quick, raise
+**A very large save takes a while.** 100,000 rows are 1,000 calls, which is about 17 minutes for a hook
+that takes a second over each. A save of more than 10 calls
+[waits in a queue](#very-large-saves-wait-in-a-queue). Make the hook quick, raise
 [`rowsPerCall`](#more-rows-in-each-call), or load that much data in several transactions.
 
 A hook that treats each row by itself, such as one that indexes or forwards rows, needs no change. Three
@@ -286,9 +286,10 @@ again.
 
 #### Remembering what was handled
 
-Delivery is at least once, so a part can repeat. If the server restarts halfway through a save, it starts
-that save again from part 1, with the same `deliveryId` for each part. A hook that keeps the ids it has
-handled must keep **`deliveryId`**. Keeping `saveId` instead would skip every part after the first.
+Delivery is at least once, so a part can repeat, with the same `deliveryId`. After a restart, a save in
+the [queue](#very-large-saves-wait-in-a-queue) carries on from its next part. A save sent straight from
+the change log starts again from part 1. A hook that keeps the ids it has handled must keep
+**`deliveryId`**. Keeping `saveId` instead would skip every part after the first.
 
 The ids follow the rows in each part, so they change if `rowsPerCall` does. Change it when no large save
 is being sent.
@@ -318,11 +319,59 @@ batch, and the first copy of an [integration](/docs/integrations#firstcopy), whi
 at a time, are many smaller saves, each with its own `saveId` and its own `last`. A payment or other event
 that arrives by itself is a save of its own and is one call.
 
+### Very large saves wait in a queue
+
+A save of more than 10 calls, which is more than 1,000 rows at the default size, would hold up everything
+behind it in the change log. So it goes into a queue. This needs server 2.42 or later. An older server
+sends every part before it reads on, so hooks, outbound webhooks, emails and content rebuilds for later
+changes all wait, and a restart starts the save again from part 1.
+
+- The save is stored, compressed, in your project's own database, in `auth.hook_saves` and
+  `auth.hook_save_parts`. Each part is removed once it has been sent. A small record that the save was
+  sent, with none of its rows, stays for a day.
+- The parts of one save go out one at a time, in order. Two hooks are sent queued saves at once, and hooks
+  that are not answering have two places of their own, so they do not hold up the rest.
+- Everything else carries on: other hooks, outbound webhooks, emails and content rebuilds.
+- A restart carries on from the next part. Only a call that was in flight can be sent again, with the
+  same `deliveryId`.
+- At most 128 MB, as compressed, is stored at a time, or an eighth of Postgres's `max_slot_wal_keep_size`
+  where that is less. Past that, or when the two tables cannot be used, a large save is sent straight from
+  the change log, and later changes wait until it is done.
+
+A save of 10 calls or fewer goes straight out, unless it has to wait behind a large one.
+
+If you run your own server, let the queue empty before you go back to a version older than 2.42.
+`supatype doctor` shows what is waiting. An older server leaves queued saves where they are until the newer
+one is back.
+
+#### Later saves on the same table wait
+
+A later save on the **same table** for the **same function** waits behind a queued one, so the import's
+older values do not arrive after a newer one. It is stored in the queue too. Once the large save is sent,
+up to 8 of the small ones behind it go out at a time.
+
+Without that wait, this could happen. An import sets 50,000 prices to 10, and is still being sent when
+someone changes one product's price to 12. The 12 reaches your hook at once, and then the part holding
+that product arrives with 10. A search index now shows 10, while the database holds 12.
+
+To let later saves go straight out all the same, set `waitForLargeSaves`:
+
+```typescript
+hooks: {
+  afterChange: { function: "index-post", waitForLargeSaves: false }
+}
+```
+
+The hook may then receive an older row after a newer one. That is safe for a hook that reads the row again
+before it acts, or that only counts or notifies. It is not safe for one that copies `ctx.rows` somewhere
+else. Other large saves for the same hook still go one after another. The option is for `afterChange` and
+`afterDelete` only, and `supatype push` refuses it on any other hook.
+
 ### Delivery is at least once
 
-A call is delivered until your hook answers, with retries and backoff, and the change log only moves
-on once it has, or once its retries are used up. Nothing is lost if the server restarts, but the same call
-can arrive **twice**. Each carries a `deliveryId`, `commitLSN:schema.table:operation`, the same on every
+A call is delivered until your hook answers, with retries and backoff. The server does not let go of a
+change until its call has been answered or its retries are used up, or, for a queued save, until the save
+is stored. Nothing is lost if the server restarts, but the same call can arrive **twice**. Each carries a `deliveryId`, `commitLSN:schema.table:operation`, the same on every
 delivery of that call. For one part of a large save it ends with the rows the part holds, such as
 `:201-300`.
 Dedupe **per call**: a hook whose effect must not repeat (an email, a charge, a counter) records the
@@ -333,7 +382,7 @@ per row. A hook that only overwrites something, such as a search index entry, ne
 A call that used up its five attempts is **kept** on the server, with its rows, so you can fix the hook and
 send it again. Each part of a large save is kept by itself. When three parts in a row have used up their
 attempts, the hook is taken to be down: the rest of that save is kept without being tried, so one broken
-hook holds the others up for as short a time as it can. With the service-role key:
+hook holds up what waits behind it for as short a time as it can. With the service-role key:
 
 ```http
 GET  /admin/v1/hooks/dead-letters?function=index-post
