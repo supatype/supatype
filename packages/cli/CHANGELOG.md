@@ -3,6 +3,26 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.40.0 (2027-01-02)
+
+Ships with schema engine v0.21.0, server v2.42.1 and Postgres 18-20.7.1.
+
+### Features
+
+* **hooks:** a save of more than 10 calls to an `afterChange` or `afterDelete` hook now waits in a queue in your own database. Other hooks, webhooks, emails and content rebuilds carry on meanwhile. A restart carries on from the next part.
+* **hooks:** later saves on the same table wait behind the large one for that hook, so older values do not arrive after newer ones. `waitForLargeSaves: false` lets them go straight out.
+* **doctor:** `supatype doctor` shows how many large saves are waiting and how many calls are left.
+
+### Bug Fixes
+
+* **deploy:** `deploy rollback`, `deploy status`, `deploy logs`, `site rebuild test` and `site rebuild resume` ignored `--env` and used the linked default environment. A rollback meant for staging could act on production. They now act on the environment you name.
+* **security:** a revoked app MCP key stops working within 10 seconds. It was 30.
+* **server:** `/admin/v1` now checks the service role key the same way in every mode. A script that calls it on a local stack must send `SERVICE_ROLE_KEY` from `.env` as the Bearer token.
+
+### Upgrade notes
+
+* If you run your own server, let the hook queue empty before you go back to a server older than 2.42. `supatype doctor` shows what is waiting.
+
 ## 0.39.0 (2027-01-01)
 
 Ships with schema engine v0.21.0, server v2.41.0 and Postgres 18-20.7.1.

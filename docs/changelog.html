@@ -124,6 +124,17 @@
     <h1>Changelog</h1>
     <p class="intro">What changed in each Supatype release, in short. Every pull request is listed on <a href="https://github.com/supatype/supatype/releases">GitHub releases</a>.</p>
 
+    <h2 id="v0-40-0">0.40.0</h2>
+    <p class="pre-release">2 January 2027</p>
+    <ul>
+      <li><strong>Very large saves no longer hold everything up.</strong> A save of more than 10 calls to an after hook waits in a queue in your own database, while other hooks, webhooks, emails and content rebuilds carry on. See <a href="/docs/schema/hooks#very-large-saves-wait-in-a-queue">Very large saves</a>.</li>
+      <li><strong>Deploy commands obey <code>--env</code>.</strong> <code>deploy rollback</code>, <code>deploy status</code>, <code>deploy logs</code> and <code>site rebuild</code> ignored it, so a rollback meant for staging could act on production. Upgrade before you roll back an environment.</li>
+      <li>Later saves on the same table wait their turn, so older values do not arrive after newer ones. <code>waitForLargeSaves: false</code> lets them go straight out.</li>
+      <li><code>supatype doctor</code> shows the large saves that are waiting.</li>
+      <li>A revoked app MCP key stops working within 10 seconds. It was 30.</li>
+      <li>On a local stack, a script that calls <code>/admin/v1</code> must send the service role key from <code>.env</code>.</li>
+    </ul>
+
     <h2 id="v0-39-0">0.39.0</h2>
     <p class="pre-release">1 January 2027</p>
     <ul>

@@ -102,7 +102,7 @@ it is.
 | Staging | `https://<project ref>-staging.supatype.io` |
 | Preview | `https://<project ref>-preview.supatype.io` |
 
-The deploy prints the address when the site is live. To see it again, run this (CLI 0.38.1 and
+The deploy prints the address when the site is live. To see it again, run this (CLI 0.39.0 and
 earlier: see [Rollback](#rollback)):
 
 ```bash
@@ -195,7 +195,7 @@ npx supatype deploy rollback
 npx supatype deploy rollback --env staging
 ```
 
-CLI 0.38.1 and earlier ignore `--env` on these three commands. On those versions, run
+CLI 0.39.0 and earlier ignore `--env` on these three commands. On those versions, run
 `supatype envs use staging` first, and `supatype envs use production` afterwards.
 
 Or roll back to a specific deployment:
