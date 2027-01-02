@@ -63,6 +63,8 @@ const copiesIn = (answers: string[]): number => new Set(answers).size
 /** How many copies the pool started beside a function's first. */
 const extrasStarted = ({ events }: Served): number => events.filter((event) => event.includes("another copy")).length
 
+const stoppedForMemory = ({ events }: Served): boolean => events.some((event) => event.includes("short of memory"))
+
 /** Calls `fn` from six callers without a pause for a while, and expects no other copy to be started. */
 async function expectOneCopy(served: Served): Promise<void> {
   await keepCalling(served, 6, 3000)
@@ -153,9 +155,13 @@ Deno.test("extra copies stop, with their calls finished, when the worker runs sh
   let used = 100
   await withPool({ fn: BUSY }, { size: SIZE, usedMb: () => used }, async (served) => {
     await growTo(served, 2)
-    const during = keepCalling(served, 6, 3000)
     used = 700
-    expectEqual((await during).filter((text) => text.length !== 36).length, 0, "calls lost")
+    // A slow machine can take seconds to hear from every isolate often enough to stop one.
+    const during: string[] = []
+    const giveUpAt = performance.now() + 20_000
+    while (!stoppedForMemory(served) && performance.now() < giveUpAt) during.push(...(await keepCalling(served, 6, 500)))
+    expectEqual(stoppedForMemory(served), true, "a copy stopped")
+    expectEqual(during.filter((text) => text.length !== 36).length, 0, "calls lost")
     used = 100
     const started = extrasStarted(served)
     expectEqual(copiesIn(await keepCalling(served, 6, 2000)), 1, "copies after")
