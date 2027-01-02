@@ -21,6 +21,7 @@ import { resolveHostDatabaseUrl } from "../host-database.js"
 import { deploySchemaToLinkedProject } from "./cloud.js"
 import { loadProjectLink, type ProjectLink } from "../link.js"
 import { resolveTarget, targetSchemaPush, type DeployTarget } from "../resolve-target.js"
+import { namedEnvironment } from "../named-environment.js"
 import { targetFetch } from "../target-client.js"
 import { isNumber, isShape, isString, nullable, optional, readJson, type Guard } from "@supatype/shared"
 import type { ComposeEngine, DiffResult } from "../engine-client.js"
@@ -382,7 +383,7 @@ export function registerDeploy(program: Command): void {
     .description("Roll back to the previous static site deployment")
     .option("--env <name>", "Target environment when linked")
     .option("--to <id>", "Roll back to a specific deployment id or version")
-    .action(async (opts: { env?: string; to?: string }) => {
+    .action(async (opts: { to?: string }, command: Command) => {
       const cwd = process.cwd()
       const link = loadProjectLink(cwd)
       if (!link) {
@@ -390,7 +391,7 @@ export function registerDeploy(program: Command): void {
         process.exit(1)
       }
 
-      const target = resolveTarget(cwd, { env: opts.env })
+      const target = resolveTarget(cwd, { env: namedEnvironment(command) })
       const body = opts.to ? { to: opts.to } : undefined
       const data = await targetFetch(
         target.apiBaseUrl,
@@ -415,7 +416,7 @@ export function registerDeploy(program: Command): void {
     .command("status")
     .description("Show current deployment status")
     .option("--env <name>", "Target environment when linked")
-    .action(async (opts: { env?: string }) => {
+    .action(async (_opts: unknown, command: Command) => {
       const cwd = process.cwd()
       const link = loadProjectLink(cwd)
       if (!link) {
@@ -423,7 +424,7 @@ export function registerDeploy(program: Command): void {
         process.exit(1)
       }
 
-      const target = resolveTarget(cwd, { env: opts.env })
+      const target = resolveTarget(cwd, { env: namedEnvironment(command) })
       const data = await targetFetch(
         target.apiBaseUrl,
         target.apiPrefix,
@@ -450,7 +451,7 @@ export function registerDeploy(program: Command): void {
     .command("logs [version]")
     .description("Show build logs for a deployment")
     .option("--env <name>", "Target environment when linked")
-    .action(async (version: string | undefined, opts: { env?: string }) => {
+    .action(async (version: string | undefined, _opts: unknown, command: Command) => {
       const cwd = process.cwd()
       const link = loadProjectLink(cwd)
       if (!link) {
@@ -458,7 +459,7 @@ export function registerDeploy(program: Command): void {
         process.exit(1)
       }
 
-      const target = resolveTarget(cwd, { env: opts.env })
+      const target = resolveTarget(cwd, { env: namedEnvironment(command) })
       const versionPath = version ? `/${version}` : "/current"
       const data = await targetFetch(
         target.apiBaseUrl,
