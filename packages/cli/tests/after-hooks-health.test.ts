@@ -27,6 +27,12 @@ describe("reading after-hooks from the server's /health", () => {
     expect(await readAfterHooksHealth("http://localhost:54321")).toBeUndefined()
   })
 
+  it("reads the queue's fields", async () => {
+    const queued = { queued_saves: 2, queued_calls: 140, oldest_queued_at: "2027-01-01T09:30:00Z" }
+    serverAnswering({ components: { after_hooks: { path: "changelog", slot: "supatype_hooks", ...queued } } })
+    expect(await readAfterHooksHealth("http://localhost:54321")).toMatchObject(queued)
+  })
+
   it("is undefined when nothing answers", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("connect ECONNREFUSED")
@@ -63,6 +69,29 @@ describe("what doctor says about the server's answer", () => {
   it("does not warn below the threshold", () => {
     const out = afterHooksHealthLines({ path: "changelog", slot: "supatype_hooks", retained_wal_bytes: 1024 }).join("\n")
     expect(out).not.toContain("GiB")
+  })
+
+  it("says how many large saves wait, the calls left and since when, without warning", () => {
+    const out = afterHooksHealthLines({
+      path: "changelog",
+      slot: "supatype_hooks",
+      queued_saves: 2,
+      queued_calls: 140,
+      oldest_queued_at: "2027-01-01T09:30:00Z",
+    })
+    expect(out).toHaveLength(2)
+    expect(out[1]).toBe("  • 2 large saves are waiting in the hook queue, 140 calls left, since 2027-01-01T09:30:00Z.")
+  })
+
+  it("says one save and one call in the singular", () => {
+    const out = afterHooksHealthLines({ path: "changelog", slot: "supatype_hooks", queued_saves: 1, queued_calls: 1 })
+    expect(out[1]).toBe("  • 1 large save is waiting in the hook queue, 1 call left.")
+  })
+
+  it("says nothing of a queue that is empty, or that an older server does not report", () => {
+    const older = { path: "changelog", slot: "supatype_hooks" } as const
+    expect(afterHooksHealthLines(older)).toHaveLength(1)
+    expect(afterHooksHealthLines({ ...older, queued_saves: 0, queued_calls: 0 })).toHaveLength(1)
   })
 
   it("says the path is not decided yet, rather than guessing one", () => {
