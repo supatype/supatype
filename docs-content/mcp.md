@@ -311,7 +311,7 @@ An approval grants one or both of two scopes. `mcp:read` lets the agent call the
 
 <h3 id="app-keys">API keys</h3>
 
-A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with `stmcp_`, is shown once, and carries the scopes the person chose. It is sent as the bearer token on `/mcp/v1` and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. A revoked key can still be used for up to 30 seconds, because the MCP reuses a key's sign-in for that long. When that matters, revoke the key and also sign the person out of their other sessions, or wait 30 seconds. `<ConnectedApps />` from `@supatype/react` lets your users make, copy and revoke their keys, and revoke the agents they approved, from a settings page in your app. See [MCP connections and keys](/docs/auth#mcp-keys).
+A script or an agent with no browser cannot do a sign-in. A signed-in person can make a key for it from your app. A key starts with `stmcp_`, is shown once, and carries the scopes the person chose. It is sent as the bearer token on `/mcp/v1` and works nowhere else. The agent acts as that person under the same rules as a browser sign-in, and the person can revoke the key at any time. A revoked key can still be used for up to 10 seconds, because the MCP reuses a key's sign-in for that long. When that matters, revoke the key and also sign the person out of their other sessions, or wait 10 seconds. `<ConnectedApps />` from `@supatype/react` lets your users make, copy and revoke their keys, and revoke the agents they approved, from a settings page in your app. See [MCP connections and keys](/docs/auth#mcp-keys).
 
 <h3 id="app-tools">Tools</h3>
 
@@ -545,7 +545,7 @@ mcp: {
 - The platform holds `perUserPerMinute` to at most 300. A higher value is lowered to that when the server applies it. On a self-hosted stack the default comes from `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE` and the most a project may ask for from `SUPATYPE_MCP_APP_CALLS_PER_USER_PER_MINUTE_CEILING`, both set on the MCP service. The numbers that run at once are set on the server: `SUPATYPE_APP_MCP_REST_CALLS` for generated tools, `SUPATYPE_APP_MCP_FUNCTION_CALLS` for custom tools, `SUPATYPE_APP_MCP_CALLS_PER_USER` for one person, and `SUPATYPE_APP_MCP_WAITING_PER_USER` for how many of one person's calls may wait.
 - On Supatype Cloud a tool call counts as an API request for billing, and the billing page can tell app MCP calls from the Studio MCP's.
 
-Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once, because every data call checks the sign-in again. The exception is an API key: a revoked key can keep working for up to 30 seconds (see [API keys](#app-keys)).
+Every call is logged with the person, the agent, the tool and the result, and a refused call is logged too. Agent sign-ins last 10 minutes and renew themselves, and signing out or revoking a connection stops data calls at once, because every data call checks the sign-in again. The exception is an API key: a revoked key can keep working for up to 10 seconds (see [API keys](#app-keys)).
 
 <h2 id="platform">Platform MCP</h2>
 
