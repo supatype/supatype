@@ -10,6 +10,7 @@ import type { Command } from "commander"
 import { isFinalSiteBuild, isFinalSiteRebuild, type SiteBuildRow, type SiteRebuildRow } from "@supatype/shared"
 import { loadConfig, mainConfigFile } from "../config.js"
 import { resolveTarget, type DeployTarget } from "../resolve-target.js"
+import { namedEnvironment } from "../named-environment.js"
 import { buildLine, buildLogTail, buildStatusWords } from "../site-build-format.js"
 import { listSiteBuilds, requestSiteBuild, waitForSiteBuild } from "../site-builds.js"
 import { rebuildLine, stateLines, statusWords } from "../site-rebuild-format.js"
@@ -146,11 +147,11 @@ export function registerSiteRebuild(site: Command): void {
     .option("--wait", "Wait until the rebuild is deployed or has failed")
     .option("--source <sha256>", "Stored source hash to build (supatype target; default: the latest source)")
     .action(async (opts: RebuildOptions) => void (await rebuildNow(process.cwd(), opts)))
-  withEnv(rebuild.command("test").description("Send the build target a test request; nothing is stored or built")).action((opts: { env?: string }) =>
-    testTarget(process.cwd(), opts),
+  withEnv(rebuild.command("test").description("Send the build target a test request; nothing is stored or built")).action((_opts: unknown, command: Command) =>
+    testTarget(process.cwd(), { env: namedEnvironment(command) }),
   )
-  withEnv(rebuild.command("resume").description("Resume rebuilds after repeated failures paused them")).action((opts: { env?: string }) =>
-    resumeTrigger(process.cwd(), opts),
+  withEnv(rebuild.command("resume").description("Resume rebuilds after repeated failures paused them")).action((_opts: unknown, command: Command) =>
+    resumeTrigger(process.cwd(), { env: namedEnvironment(command) }),
   )
   rebuild
     .command("init")

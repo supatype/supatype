@@ -92,9 +92,29 @@ must know it: `supatype envs create` records the environment it creates, and run
 `supatype link` again picks up one created in the dashboard. `supatype envs list` shows the
 environments the link knows.
 
-`--env` chooses where the schema goes. The static site is not split by environment: a project has
-one live site, and deploying an app with `--env staging` replaces it. Use `--schema-only` for
-anything that is not production.
+`--env` chooses where both the schema and the static site go. Each environment has its own live
+site, its own deployments and its own rollback. Deploying to staging leaves the production site as
+it is.
+
+| Environment | Site address |
+|---|---|
+| Production | `https://<project ref>.supatype.io` |
+| Staging | `https://<project ref>-staging.supatype.io` |
+| Preview | `https://<project ref>-preview.supatype.io` |
+
+The deploy prints the address when the site is live. To see it again, run this (CLI 0.38.1 and
+earlier: see [Rollback](#rollback)):
+
+```bash
+npx supatype deploy status --env staging
+```
+
+The app is built with that environment's URL and anon key. A value you set yourself, in the shell
+or in `build.env`, wins over them.
+
+Without `--env`, `deploy` goes to production, even after `supatype envs use`. If the link does not
+know the environment you name, the deploy stops with `Environment "<name>" not linked` and changes
+nothing.
 
 ### Deploy only part of the project
 
@@ -136,11 +156,10 @@ jobs:
 
 ### Preview deployments
 
-For pull requests, push the schema to the project's preview environment. The preview environment
+For pull requests, deploy to the project's preview environment. The preview environment
 must exist, and it expires 7 days after it is created, so create it again with
 `supatype envs create preview --yes` once it has gone (a preview is billed by the hour, see the Environments page).
-`--schema-only` keeps the pull request's app away
-from the live site:
+The schema and the app both go to the preview environment, so the live site is not touched:
 
 ```yaml
 on:
@@ -158,7 +177,7 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npx supatype link --project ${{ vars.SUPATYPE_PROJECT }}
-      - run: npx supatype deploy --env preview --schema-only --yes
+      - run: npx supatype deploy --env preview --yes
 ```
 
 ## Rollback
@@ -168,6 +187,16 @@ If a deployment causes issues, roll the static site back to the previous deploym
 ```bash
 npx supatype deploy rollback
 ```
+
+`deploy rollback`, `deploy status` and `deploy logs` act on the link's default environment. Pass
+`--env` to name another one:
+
+```bash
+npx supatype deploy rollback --env staging
+```
+
+CLI 0.38.1 and earlier ignore `--env` on these three commands. On those versions, run
+`supatype envs use staging` first, and `supatype envs use production` afterwards.
 
 Or roll back to a specific deployment:
 
