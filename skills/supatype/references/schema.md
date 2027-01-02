@@ -206,7 +206,7 @@ migration.
 
 ## Emails
 
-`emails` in the model options declares email sent when a record is created or changed. **Nothing sends them yet**: `supatype push` checks the block and says so. Do not tell a user their app will send email because of it.
+`emails` in the model options declares email sent when a record is created or changed. **Sending is off by default.** A self-hosted stack turns it on with `SUPATYPE_MAILER_RECORD_EMAILS=true` in `.env` and a mail account in `email`. On Supatype Cloud it is not open to every project yet, and local development never sends. Do not tell a user their app sends email until they have turned it on.
 
 ```typescript
 emails: {
@@ -217,9 +217,10 @@ emails: {
 
 - `on`: `"create"` and/or `"update"`. There is no `"delete"`.
 - `to`: an `Email` field of the model, or `"env(NAME)"`.
-- `when`: equality on text, number, boolean, choice and id fields; all entries must match.
+- `when`: a value to equal, or checks in an object, such as `{ status: { neq: "cancelled" }; guests: { gt: 10 } }`. The checks are `neq`, `gt`, `lt` (number fields only), `in: ["a", "b"]`, and `empty: true` or `empty: false`. Everything must be true; there is no "or" and no check on a linked record. Text, number, boolean, choice and id fields; a date or time field takes only `empty`. On an update, the email is sent when the record starts to match.
 - `details`: the fields the design may use. Scalars only: no relations, blocks, rich text, files, images, lists, JSON or localized fields.
 - `privateDetails`: a field with a field `read` rule must also be listed here to be used in `details` or `when`.
+- `perAddressPerDay`: how many times one address may get this email in a day, a whole number from 1. Left out, it is 5 for a field and has no limit for `env(NAME)`. Set 1 for a welcome email, and more for an alert one person gets often.
 - Email names are unique across models.
 
 ## Storage buckets

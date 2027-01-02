@@ -35,7 +35,7 @@ function project(schema: string): { dir: string; ast: ReturnType<typeof extractS
 }
 
 /** A Post model with the given `hooks`. */
-function rowsPerCallSchema(hooks: string): string {
+function hooksSchema(hooks: string): string {
   return `
 import type { Model, UUID } from "@supatype/types"
 
@@ -74,26 +74,50 @@ export type Post = Model<{ id: UUID; title: string }, {
   })
 
   it("carries an after-hook's rows per call to the manifest, and leaves it out when unset", () => {
-    const { ast } = project(rowsPerCallSchema('{ afterChange: { function: "index-post"; rowsPerCall: 250 }; afterDelete: "purge" }'))
+    const { ast } = project(hooksSchema('{ afterChange: { function: "index-post"; rowsPerCall: 250 }; afterDelete: "purge" }'))
     expect(manifestHooks(ast)["posts"]).toEqual({
       afterChange: { function: "index-post", timeout: DEFAULT_HOOK_TIMEOUT_MS, onUnavailable: "log", rowsPerCall: 250 },
       afterDelete: { function: "purge", timeout: DEFAULT_HOOK_TIMEOUT_MS, onUnavailable: "log" },
     })
     for (const limit of [1, 1000]) {
-      const edge = project(rowsPerCallSchema(`{ afterChange: { function: "index-post"; rowsPerCall: ${limit} } }`))
+      const edge = project(hooksSchema(`{ afterChange: { function: "index-post"; rowsPerCall: ${limit} } }`))
       expect(manifestHooks(edge.ast)["posts"]?.["afterChange"]?.rowsPerCall).toBe(limit)
     }
   })
 
   it.each(["1001", "0", "-5", "2.5", "number", '"250"'])("refuses %s rows per call, naming the model, the hook and the range", (value) => {
-    expect(() => project(rowsPerCallSchema(`{ afterChange: { function: "index-post"; rowsPerCall: ${value} } }`))).toThrow(
+    expect(() => project(hooksSchema(`{ afterChange: { function: "index-post"; rowsPerCall: ${value} } }`))).toThrow(
       /Model "Post": `hooks\.afterChange\.rowsPerCall` must be a whole number from 1 to 1000/,
     )
   })
 
   it("refuses rows per call where a save is never split", () => {
-    expect(() => project(rowsPerCallSchema('{ beforeChange: { function: "check"; rowsPerCall: 50 } }'))).toThrow(
+    expect(() => project(hooksSchema('{ beforeChange: { function: "check"; rowsPerCall: 50 } }'))).toThrow(
       /Model "Post": `hooks\.beforeChange\.rowsPerCall` has no meaning/,
+    )
+  })
+
+  it("writes waitForLargeSaves to the manifest only when it is false", () => {
+    const { ast } = project(
+      hooksSchema(
+        '{ afterChange: { function: "index-post"; waitForLargeSaves: false }; afterDelete: { function: "purge"; waitForLargeSaves: true } }',
+      ),
+    )
+    expect(manifestHooks(ast)["posts"]).toStrictEqual({
+      afterChange: { function: "index-post", timeout: DEFAULT_HOOK_TIMEOUT_MS, onUnavailable: "log", waitForLargeSaves: false },
+      afterDelete: { function: "purge", timeout: DEFAULT_HOOK_TIMEOUT_MS, onUnavailable: "log" },
+    })
+  })
+
+  it.each(["boolean", '"false"', "0"])("refuses %s for waitForLargeSaves, naming the model and the hook", (value) => {
+    expect(() => project(hooksSchema(`{ afterChange: { function: "index-post"; waitForLargeSaves: ${value} } }`))).toThrow(
+      /Model "Post": `hooks\.afterChange\.waitForLargeSaves` must be true or false/,
+    )
+  })
+
+  it.each(["true", "false"])("refuses waitForLargeSaves: %s on a before-hook", (value) => {
+    expect(() => project(hooksSchema(`{ beforeChange: { function: "check"; waitForLargeSaves: ${value} } }`))).toThrow(
+      /Model "Post": `hooks\.beforeChange\.waitForLargeSaves` has no meaning/,
     )
   })
 

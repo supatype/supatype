@@ -5,7 +5,7 @@
  * body and writes the same maps. Each kept its own copy of these until both drew them from here.
  */
 import { isErasureMap, isIntegrationMap, isSourceMap, type ErasureMap, type IntegrationMap, type SourceMap } from "@supatype/types"
-import { isArrayOf, isBoolean, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard, type Optional } from "./json.js"
+import { isArrayOf, isBoolean, isCount, isJsonObject, isNumber, isOneOf, isRecordOf, isShape, isString, isUnknown, nullable, optional, type FromShape, type Guard, type Optional } from "./json.js"
 
 /** One hook or validator entry, in the shape the server's `proxy.RouteManifest` reads. */
 export interface ManifestHookEntry {
@@ -14,6 +14,8 @@ export interface ManifestHookEntry {
   onUnavailable?: "reject" | "log"
   /** The most rows one after-hook call carries. Absent means the server's default. */
   rowsPerCall?: number
+  /** `false` lets later saves pass a large one still being sent. Absent means they wait. */
+  waitForLargeSaves?: boolean
 }
 
 /** One table's cache declaration, as the manifest carries it. */
@@ -331,15 +333,33 @@ const isWebhookEntry = isShape({
 /** The `webhooks` map: each table to webhook name to its model, events, url and secret name. */
 export const isWebhookMap = isRecordOf(isRecordOf(isWebhookEntry))
 
+export type EmailValue = string | number | boolean
+
+export const EMAIL_CHECKS = ["neq", "gt", "lt", "in", "empty"] as const
+
+/** Checks on one column, all of which must be so. `empty` is no value or an empty text. */
+export interface EmailChecks {
+  neq?: EmailValue
+  gt?: EmailValue
+  lt?: EmailValue
+  in?: EmailValue[]
+  empty?: boolean
+}
+
+/** A value the column must equal, or checks it must pass. */
+export type EmailCondition = EmailValue | EmailChecks
+
 /** One declared email, as the manifest's `emails` key carries it. */
 export interface ManifestEmailEntry {
   model: string
   events: ("create" | "update")[]
-  /** Column to the value it must equal; all must match. */
-  when?: Record<string, string | number | boolean>
+  /** Column to what it must hold; all must be so. */
+  when?: Record<string, EmailCondition>
   to: { column: string } | ManifestSecretName
   /** Merge tag name (the schema field name) to column. */
   details: Record<string, string>
+  /** How many times one address may get it in a day. Absent, the server's own number. */
+  perAddressPerDay?: number
 }
 
 /** Table, then email name, to its declaration. Empty removes the key. */
@@ -349,14 +369,25 @@ const isEmailEventList = (value: unknown): value is ("create" | "update")[] =>
   isArrayOf(isOneOf(["create", "update"] as const))(value) && value.length > 0
 const isColumnName = isShape({ column: isString })
 const isRecipient = (value: unknown): value is { column: string } | ManifestSecretName => isColumnName(value) || isSecretName(value)
-const isWhenValue = (value: unknown): value is string | number | boolean =>
-  typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+export const isEmailValue = (value: unknown): value is EmailValue => isString(value) || isNumber(value) || isBoolean(value)
+const isCheckName = isOneOf(EMAIL_CHECKS)
+const hasEmailChecks = isShape({
+  neq: optional(isEmailValue),
+  gt: optional(isEmailValue),
+  lt: optional(isEmailValue),
+  in: optional((value): value is EmailValue[] => isArrayOf(isEmailValue)(value) && value.length > 0),
+  empty: optional(isBoolean),
+})
+/** The server refuses a check it does not know, and one that checks nothing, so neither is sent. */
+export const isEmailCondition = (value: unknown): value is EmailCondition =>
+  isEmailValue(value) || (hasEmailChecks(value) && Object.keys(value).length > 0 && Object.keys(value).every(isCheckName))
 const isEmailEntry = isShape({
   model: isString,
   events: isEmailEventList,
-  when: optional(isRecordOf(isWhenValue)),
+  when: optional(isRecordOf(isEmailCondition)),
   to: isRecipient,
   details: isRecordOf(isString),
+  perAddressPerDay: optional(isCount),
 })
 
 /** The `emails` map: each table to email name to its model, events, recipient and details. */
@@ -433,6 +464,7 @@ const isHookEntry = isShape({
   timeout: optional(isNumber),
   onUnavailable: optional(isOneOf(["reject", "log"])),
   rowsPerCall: optional(isNumber),
+  waitForLargeSaves: optional(isBoolean),
 })
 
 /** A hook or validator map: every entry names its function. */

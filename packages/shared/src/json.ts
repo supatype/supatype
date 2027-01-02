@@ -22,6 +22,11 @@ export function isNumber(value: unknown): value is number {
   return typeof value === "number"
 }
 
+/** A whole number of things, at least one. */
+export function isCount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && Number(value) >= 1
+}
+
 export function isBoolean(value: unknown): value is boolean {
   return typeof value === "boolean"
 }

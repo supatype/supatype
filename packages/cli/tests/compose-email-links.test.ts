@@ -59,3 +59,11 @@ describe("Resend and SES settings", () => {
     })
   }
 })
+
+describe("the emails a schema declares", () => {
+  it("are off on a self-hosted stack until .env turns them on, with the server's own hourly limit", () => {
+    const env = serverEnv(renderSelfHostCompose(config()))
+    expect(env.get("SUPATYPE_MAILER_RECORD_EMAILS")).toBe("${SUPATYPE_MAILER_RECORD_EMAILS:-false}")
+    expect(env.get("SUPATYPE_EMAILS_PER_HOUR")).toBe("${SUPATYPE_EMAILS_PER_HOUR:-100}")
+  })
+})

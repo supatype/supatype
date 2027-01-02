@@ -21,6 +21,10 @@ export interface AfterHooksHealth {
   role?: string
   retained_wal_bytes?: number
   last_error?: string
+  /** Large saves stored in the queue and not yet fully sent. A server without the queue sends none of these three. */
+  queued_saves?: number
+  queued_calls?: number
+  oldest_queued_at?: string
 }
 
 const isAfterHooksHealth: Guard<AfterHooksHealth> = isShape({
@@ -30,6 +34,9 @@ const isAfterHooksHealth: Guard<AfterHooksHealth> = isShape({
   role: optional(isString),
   retained_wal_bytes: optional(isNumber),
   last_error: optional(isString),
+  queued_saves: optional(isNumber),
+  queued_calls: optional(isNumber),
+  oldest_queued_at: optional(isString),
 })
 
 const isHealthBody = isShape({ components: optional(isRecordOf(isUnknown)) })
@@ -53,7 +60,18 @@ export async function readAfterHooksHealth(stackUrl: string): Promise<AfterHooks
 
 /** Doctor's lines for the server's answer: the path, why, and anything worth acting on. */
 export function afterHooksHealthLines(health: AfterHooksHealth): string[] {
-  return [...pathLines(health), ...troubleLines(health)]
+  return [...pathLines(health), ...queueLines(health), ...troubleLines(health)]
+}
+
+/** A waiting queue is ordinary work in progress, so it is said and not warned about. */
+function queueLines(health: AfterHooksHealth): string[] {
+  const saves = health.queued_saves ?? 0
+  if (saves === 0) return []
+  const waiting = saves === 1 ? "1 large save is waiting" : `${saves} large saves are waiting`
+  const calls = health.queued_calls
+  const left = calls === undefined ? "" : `, ${calls} ${calls === 1 ? "call" : "calls"} left`
+  const since = health.oldest_queued_at === undefined ? "" : `, since ${health.oldest_queued_at}`
+  return [`  • ${waiting} in the hook queue${left}${since}.`]
 }
 
 function pathLines(health: AfterHooksHealth): string[] {

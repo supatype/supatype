@@ -1947,10 +1947,10 @@ export type ModelMeta<TFields extends Record<string, unknown>> = {
    *
    * Each email name is unique across the project. `to` is an `Email` field of this model, or
    * `env(NAME)` for a fixed address. `details` lists the fields the design may use; one with a field
-   * `read` rule must also be in `privateDetails`, as must one that `when` compares. `when` is plain
-   * equality, and every entry must match.
+   * `read` rule must also be in `privateDetails`, as must one that `when` compares. `when` takes a
+   * value to equal, or checks: `neq`, `gt`, `lt`, `in` and `empty`. Every entry must match.
    *
-   * Declaring an email sends nothing yet: this release records the declaration only.
+   * They are sent only where sending is turned on, and never in local development.
    */
   emails?: ModelEmails<TFields>
   /**
@@ -2257,8 +2257,40 @@ type EmailFieldKeys<TFields extends Record<string, unknown>> = Extract<{
     : never
 }[keyof TFields], string>
 
+// The conditionals below wrap `V` so a field with choices is judged as one type, not choice by choice.
+
+/** A number `when` may compare a number field with. One kept exactly may be written in quotes. */
+type EmailWhenNumber<V> = [V] extends [bigint] ? number | `${bigint}`
+  : [V] extends [number] ? number
+  : HasTypeTag<V, "primitive:Money" | `primitive:Decimal:${number}:${number}`> extends true ? number | `${number}`
+  : never
+
 /** What `when` may compare a field with: its own value type, for a text, number or boolean field. */
-type EmailWhenValue<V> = V extends bigint ? number | `${bigint}` : V extends string | number | boolean ? V : never
+type EmailWhenValue<V> = [V] extends [number | boolean] ? V
+  : [EmailWhenNumber<V>] extends [never] ? ([V] extends [string] ? V : never)
+  : EmailWhenNumber<V>
+
+/** Checks on one field in an email's `when`, all of which must be so. */
+interface EmailWhenChecks<V> {
+  /** Is not this value. A field with no value passes. */
+  readonly neq?: EmailWhenValue<V>
+  /** Is more than this number. */
+  readonly gt?: EmailWhenNumber<V>
+  /** Is less than this number. */
+  readonly lt?: EmailWhenNumber<V>
+  /** Is one of these values. */
+  readonly in?: readonly EmailWhenValue<V>[]
+  /** `true` for no value or an empty text, `false` for a field that is filled in. */
+  readonly empty?: boolean
+}
+
+/** What `when` may say of a field: a value to equal, or checks. A time takes only `empty`. */
+type EmailWhenCondition<V> = [V] extends [string | number | boolean | bigint | Date]
+  ? EmailWhenValue<V> | AtLeastOne<EmailWhenChecks<V>>
+  : never
+
+/** `T` with at least one of its optional keys. Without this, a plain string would pass for `{}`. */
+type AtLeastOne<T> = { [K in keyof T]-?: T & { readonly [P in K]-?: T[P] } }[keyof T]
 
 /** One declared email. See {@link ModelMeta.emails}. */
 export interface ModelEmailOptions<TFields extends Record<string, unknown> = Record<string, unknown>> {
@@ -2266,14 +2298,22 @@ export interface ModelEmailOptions<TFields extends Record<string, unknown> = Rec
   readonly on: readonly ModelEmailEvent[]
   /** An `Email` field of this model, or `env(NAME)` for a fixed address. */
   readonly to: EmailFieldKeys<TFields> | `env(${string})`
-  /** Field values the record must have, all of them. On an update, sent when it starts to match. */
+  /**
+   * What the record must hold, all of it: a value to equal, or checks such as `{ gt: 10 }`. On an
+   * update, sent when the record starts to match.
+   */
   readonly when?: {
-    readonly [K in keyof TFields & string]?: EmailWhenValue<NonNullable<UnwrapModelFieldType<TFields[K]>>>
+    readonly [K in keyof TFields & string]?: EmailWhenCondition<NonNullable<UnwrapModelFieldType<TFields[K]>>>
   }
   /** The fields the email's design may use. */
   readonly details?: readonly (keyof TFields & string)[]
   /** Fields with a read rule that `details` or `when` may use anyway. */
   readonly privateDetails?: readonly (keyof TFields & string)[]
+  /**
+   * How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is
+   * 5 for an `Email` field, which a stranger may have filled in, and has no limit for `env(NAME)`.
+   */
+  readonly perAddressPerDay?: number
 }
 
 /** The emails declared on one model, keyed by a project-unique name. */
@@ -2391,9 +2431,15 @@ export type ModelHookOptions = {
 
 /**
  * A before-hook: it sees the request, not the stored row, so it has no `columns` to choose, and is
- * called once for each request, so it has no `rowsPerCall`.
+ * called once for each request, so it has no `rowsPerCall` or `waitForLargeSaves`.
  */
-export type BeforeModelHook = string | (ModelHookOptions & { readonly columns?: never; readonly rowsPerCall?: never })
+export type BeforeModelHook =
+  | string
+  | (ModelHookOptions & {
+      readonly columns?: never
+      readonly rowsPerCall?: never
+      readonly waitForLargeSaves?: never
+    })
 
 /** An after-hook: a function name, or that name with per-hook options. */
 export type AfterModelHook = string | AfterModelHookOptions
@@ -2413,6 +2459,15 @@ export type AfterModelHookOptions = ModelHookOptions & {
    * A call with more rows takes longer, so raise `timeout` with this.
    */
   readonly rowsPerCall?: number
+  /**
+   * Whether a later save on the same table waits while a very large one (more than 10 calls) is
+   * still being sent to this function. Default `true`. With `false`, later ordinary saves go
+   * straight out, so the hook may receive an older row after a newer one. Other large saves for
+   * this hook still go one after another.
+   *
+   * Set `false` only for a hook that reads the row again, or only counts or notifies.
+   */
+  readonly waitForLargeSaves?: boolean
 }
 
 /** Shorthand for singleton globals, `Model<Fields, GlobalMeta<Fields>>`. */

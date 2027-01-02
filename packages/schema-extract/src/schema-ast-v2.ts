@@ -4,7 +4,7 @@
  */
 
 import type { AuthUserOnDelete, FieldValidation } from "@supatype/types"
-import type { ChildOperation, ManifestMcpTool } from "@supatype/shared"
+import type { ChildOperation, EmailCondition, ManifestMcpTool } from "@supatype/shared"
 import type { RenameJournalEntry } from "./rename-journal.js"
 import { declaredEmailNames } from "./model-emails.js"
 
@@ -256,9 +256,10 @@ export interface ModelEmailAst {
   on: Array<"create" | "update">
   /** An Email field name, or `env(NAME)`. */
   to: string
-  when?: Record<string, string | number | boolean>
+  when?: Record<string, EmailCondition>
   details?: string[]
   privateDetails?: string[]
+  perAddressPerDay?: number
 }
 
 /** The `emails` declaration on a model, keyed by project-unique email name. */

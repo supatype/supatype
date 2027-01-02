@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.38.1 (released 2027-01-01). Engine v0.20.3, server v2.40.1, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.39.0 (released 2027-01-01). Engine v0.21.0, server v2.41.0, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -483,7 +483,7 @@ The second argument also takes these options:
 | `cache` | Says how reads of the model may be cached |
 | `site` | Rebuilds your static site when a row of the model changes: `site: { rebuild: true }`, and `visibleAt` naming the date field that makes a row appear by time. See [Rebuild when content changes](https://supatype.com/docs/deploying-your-frontend#content-rebuilds) |
 | `webhooks` | Declares outbound webhooks for the model's committed creates, updates and deletes. Each entry maps a webhook name (unique across models) to `{ on: ["create", "update", "delete"], url, secret }`: `url` is an https URL or an env name written `"env(POST_WEBHOOK_URL)"`, and `secret` is an env name written `"env(POST_WEBHOOK_SECRET)"` holding a Standard Webhooks `whsec_` secret |
-| `emails` | Declares emails sent when a record is created or changed. Nothing sends them yet. See [Emails](https://supatype.com/docs/schema#emails) |
+| `emails` | Declares emails sent when a record is created or changed. Sending is off until you turn it on. See [Emails](https://supatype.com/docs/schema#emails) |
 | `mcp` | Opts the model in to the [app MCP](https://supatype.com/docs/mcp#app), so the people who use your app can reach it through their agent: a `description`, the `expose`d operations, an optional `toolPrefix` and `fields`. A model with no `mcp` block has no MCP tools |
 
 An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need them. `using` picks the method: `"btree"` (the default), `"gin"`, `"gist"`, `"hnsw"` or `"brin"`. An `"hnsw"` index is for `Vector` fields only. Its `distance` is `"cosine"` (the default), `"l2"` or `"innerProduct"`. A `distance` on any other index is refused.
@@ -492,9 +492,73 @@ An index is `{ fields: ["a", "b"] }`, with `unique: true` and `name` if you need
 
 ### Emails
 
-**Declaring an email sends nothing yet.** `supatype push` checks the declaration and says so.
+**Sending is off until you turn it on.** It uses your project's own mail account, so set up `email` in `supatype.config.ts` first. On a self-hosted stack, set `SUPATYPE_MAILER_RECORD_EMAILS=true` in `.env` and start the stack again: see [Email](https://supatype.com/docs/self-hosting/configuration#email). On Supatype Cloud, sending is not open to every project yet. Local development never sends.
 
-`import type { Model, UUID, Email, Int, Public } from "@supatype/types" export type Booking = Model<{ id: UUID name: string email: Email guests: Int status: "pending" | "confirmed" }, { access: { create: Public } emails: { bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] } newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] } } }>` SettingMeans `on``"create"`, `"update"` or both. Required `to`An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required `when`Field values the record must have, all of them, compared for equality. Text, number, true or false, choice and id fields `details`The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields `privateDetails`A field with a `read` rule is refused in `details` and `when` unless it is also listed here Each email name is unique across models.
+An email that comes due while sending is off is recorded, and is not sent later.
+
+`schema/index.ts`:
+
+```ts
+import type { Model, UUID, Email, Int, Public } from "@supatype/types"
+
+export type Booking = Model<{
+  id: UUID
+  name: string
+  email: Email
+  guests: Int
+  status: "pending" | "confirmed"
+}, {
+  access: { create: Public }
+  emails: {
+    bookingConfirmed: { on: ["update"]; when: { status: "confirmed" }; to: "email"; details: ["name", "guests", "id"] }
+    newBooking: { on: ["create"]; to: "env(OWNER_EMAIL)"; details: ["name"] }
+  }
+}>
+```
+
+| Setting | Means |
+| --- | --- |
+| `on` | `"create"`, `"update"` or both. Required |
+| `to` | An `Email` field of the model, or `"env(NAME)"` for a fixed address. Required |
+| `when` | What the record must hold, all of it. A plain value means equal to it. Checks go in an object: see [Conditions](https://supatype.com/docs/schema#email-conditions) |
+| `details` | The fields the email's design may use: text, numbers, true or false, choices, ids and dates. Not relations, blocks, rich text, files, images, lists, JSON or localized fields |
+| `privateDetails` | A field with a `read` rule is refused in `details` and `when` unless it is also listed here |
+| `perAddressPerDay` | How many times one address may get this email in a day: a whole number, 1 or more. Left out, it is 5 for a field and has no limit for `env(NAME)` |
+
+Each email name is unique across models.
+
+#### Conditions
+
+Every entry of `when` must be true, and so must every check in one entry. On an update, the email is sent when the record starts to match, not on each later edit.
+
+`schema/index.ts`:
+
+```ts
+import type { Model, UUID, Email, Int, Optional, Public, Timestamp } from "@supatype/types"
+
+export type Booking = Model<{
+  id: UUID
+  email: Email
+  guests: Int
+  status: "pending" | "confirmed" | "cancelled"
+  paidAt: Optional<Timestamp>
+}, {
+  access: { create: Public }
+  emails: {
+    largeBooking: { on: ["create", "update"]; when: { guests: { gt: 10 }; status: { neq: "cancelled" } }; to: "env(OWNER_EMAIL)" }
+    paid: { on: ["update"]; when: { paidAt: { empty: false }; status: { in: ["pending", "confirmed"] } }; to: "email" }
+  }
+}>
+```
+
+| Check | True when the field |
+| --- | --- |
+| `neq` | is not this value. A field with no value passes |
+| `gt`, `lt` | is more, or less, than this number. Number fields only |
+| `in` | is one of these values |
+| `empty` | `true`: has no value or an empty text. `false`: is filled in |
+
+A value works on text, number, true or false, choice and id fields. A date or time field takes only `empty`.
 
 ### Field types
 
@@ -5026,6 +5090,7 @@ export type Post = Model<{
 | `onUnavailable` | What to do when the hook does not answer: a timeout, a connection failure, a `5xx`, a thrown error or an unreadable body. `"reject"` refuses the write, `"log"` lets it through and logs. Defaults to `"reject"` for `before*` hooks and `"log"` for `after*` hooks. |
 | `columns` | `after*` hooks only. `"safe"`, the default, leaves every column with a field `read` rule out of the hook's rows; `"all"` keeps them. |
 | `rowsPerCall` | `after*` hooks only. The most rows one call carries, from 1 to 1,000. Default `100`. A save with more rows is sent in several calls. A call with more rows takes longer, so raise `timeout` with it. |
+| `waitForLargeSaves` | `after*` hooks only. Default `true`: while a save of more than 10 calls is [waiting in the queue](https://supatype.com/docs/schema/hooks#very-large-saves-wait-in-a-queue), later saves on the same table wait behind it for this function. With `false` they go straight out, and the hook may get an older row after a newer one. |
 
 `supatype push` refuses a schema whose hook names a directory with no `index.ts`, so a typo cannot leave a hook that never fires.
 
@@ -9333,7 +9398,16 @@ A model's `cache` block says which tables may be cached. It does not switch anyt
 
 Both print a note while `cache_max_ttl` is 0, which it is until you set it: with a TTL of 0 nothing is cached. Set it under API, REST, Settings in Studio, or with the admin API, which is what the CLI calls:
 
-PATCH /admin/v1/config/rest Authorization: Bearer <service role key> { "cache_max_ttl": 60, "cache_tables": { "posts": { "enabled": true, "allow_public": false } } } All three fields are optional, and `schema` and `max_rows` are left alone when absent. `cache_max_ttl` is 0 to 86400 seconds. `cache_tables` **replaces the whole map**, so read it with `GET /admin/v1/config/rest` and send back the entries you want to keep. The schema's declaration is a ceiling: a table it does not declare, or declares with `enabled: false`, is switched off and listed in the answer's `adjusted` array, and a `cache_max_ttl` above a declared `maxTtl` is lowered to it. Every Cloud plan runs the cache, Free included. Free's is smaller: 10,000 entries of up to 1,024 bytes each, and no row cache. On Cloud, `push` stores the declaration but does not switch tables on, so enable them in Studio or with this call; against a local or self-hosted stack, `push` and `dev` do it for you.
+`http`:
+
+```http
+PATCH /admin/v1/config/rest
+Authorization: Bearer <service role key>
+
+{ "cache_max_ttl": 60, "cache_tables": { "posts": { "enabled": true, "allow_public": false } } }
+```
+
+All three fields are optional, and `schema` and `max_rows` are left alone when absent. `cache_max_ttl` is 0 to 86400 seconds. `cache_tables` **replaces the whole map**, so read it with `GET /admin/v1/config/rest` and send back the entries you want to keep. The schema's declaration is a ceiling: a table it does not declare, or declares with `enabled: false`, is switched off and listed in the answer's `adjusted` array, and a `cache_max_ttl` above a declared `maxTtl` is lowered to it. Every Cloud plan runs the cache, Free included. Free's is smaller: 10,000 entries of up to 1,024 bytes each, and no row cache. On Cloud, `push` stores the declaration but does not switch tables on, so enable them in Studio or with this call; against a local or self-hosted stack, `push` and `dev` do it for you.
 
 `reset` drops only the tables your schema manages. Sign-ins, Studio users and stored files are kept. It then clears the record of past seed runs, so a `runOnce` seed runs again, and runs the seeds unless you pass `--no-seed`. To start the whole database again, use `supatype dev --reset-db`.
 
@@ -9456,9 +9530,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.38.1` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.20.3` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.40.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| CLI and npm packages | `0.39.0` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.21.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.41.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9574,6 +9648,17 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.39.0
+
+1 January 2027
+
+- **Declared emails can be sent.** The emails a model declares go out through your project's own mail account. Sending is off until you turn it on. On a self-hosted stack set `SUPATYPE_MAILER_RECORD_EMAILS=true`. See [Emails](https://supatype.com/docs/schema#emails).
+- An email needs a published design, set through the server's admin API. Studio has no page for them yet.
+- An email's `when` takes the checks `neq`, `gt`, `lt`, `in` and `empty`.
+- `perAddressPerDay` sets how many times one address may get an email in a day. A project sends at most 100 an hour, and the rest wait.
+- A negative default such as `Default<Int, -5>` was dropped. It is now applied on your next push.
+- Scheduling a version gives the same answer as publishing it.
 
 ### 0.38.1
 

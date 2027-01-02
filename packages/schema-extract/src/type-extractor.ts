@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { dirname, isAbsolute, relative, resolve } from "node:path"
 import ts from "typescript"
-import { isJsonObject, isOneOf, parseJsonObject } from "@supatype/shared"
+import { isJsonObject, isNumber, isOneOf, parseJsonObject, type EmailValue } from "@supatype/shared"
 import type { AuthUserOnDelete, ModelMeta } from "@supatype/types"
 import { isIdentityDependent } from "./cache-identity-scope.js"
 import { resolveRelationColumns } from "./relation-columns.js"
@@ -23,9 +23,9 @@ import {
   assertEmailsAreDeclared,
   isEmailKey,
   type EmailKey,
-  type EmailValue,
   type ParsedModelEmail,
 } from "./model-emails.js"
+import type { ParsedCondition } from "./email-conditions.js"
 import { assertVersionIncludesAreServable } from "./model-versions-include.js"
 import { assertWriteRulesAreServable } from "./write-rules.js"
 import {
@@ -651,15 +651,13 @@ function parseDefaultLiteral(
     if (lit.kind === ts.SyntaxKind.TrueKeyword) return true
     if (lit.kind === ts.SyntaxKind.FalseKeyword) return false
     if (lit.kind === ts.SyntaxKind.NullKeyword) return null
+    if (ts.isPrefixUnaryExpression(lit) && lit.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(lit.operand)) {
+      return -Number(lit.operand.text)
+    }
   }
   if (node.kind === ts.SyntaxKind.TrueKeyword) return true
   if (node.kind === ts.SyntaxKind.FalseKeyword) return false
   if (node.kind === ts.SyntaxKind.NullKeyword) return null
-  // Negative numeric literals appear as PrefixUnaryExpression in some TS versions.
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
-    const inner = parseDefaultLiteral(node.operand, sourceFile)
-    if (typeof inner === "number") return -inner
-  }
   return undefined
 }
 
@@ -3019,6 +3017,8 @@ interface ParsedModelHook {
   columns?: "all"
   /** An after-hook's own number of rows a call; absent means the server's default. */
   rowsPerCall?: number
+  /** Only ever `false`: waiting behind a large save is the default, so `true` is not carried. */
+  waitForLargeSaves?: false
 }
 
 /**
@@ -3144,7 +3144,73 @@ function parseRowsPerCall(node: ts.TypeNode, place: HookPlace): number {
   return value
 }
 
-/** A hook or validator entry; `columns` is read only for an after-hook, the one place it means anything. */
+/** An after-hook's `waitForLargeSaves`. Refused like `rowsPerCall`, so a typo cannot pass as the default. */
+function parseWaitForLargeSaves(node: ts.TypeNode, place: HookPlace): boolean {
+  const named = `Model "${place.model}": \`${place.path}.waitForLargeSaves\``
+  if (!place.afterHook) {
+    throw new Error(`${named} has no meaning: only an after-hook's saves can be queued. Remove it.`)
+  }
+  const kind = ts.isLiteralTypeNode(node) ? node.literal.kind : undefined
+  if (kind !== ts.SyntaxKind.TrueKeyword && kind !== ts.SyntaxKind.FalseKeyword) {
+    throw new Error(
+      `${named} must be true or false. It is whether later saves wait while a very large one is sent, ` +
+        "true when left out.",
+    )
+  }
+  return kind === ts.SyntaxKind.TrueKeyword
+}
+
+/** The options written in a hook's object form, by name. */
+function hookOptionNodes(node: ts.TypeLiteralNode): Map<string, ts.TypeNode> {
+  const options = new Map<string, ts.TypeNode>()
+  for (const member of node.members) {
+    if (!ts.isPropertySignature(member) || !member.type) continue
+    const key = getPropertyName(member.name)
+    if (key) options.set(key, member.type)
+  }
+  return options
+}
+
+/** A string literal that is not blank, which is what a function name has to be. */
+function functionName(node: ts.TypeNode | undefined): string | undefined {
+  const value = node ? literalStringType(node) : null
+  return value !== null && value.trim().length > 0 ? value : undefined
+}
+
+/** The options every hook and validator takes. */
+function commonHookOptions(
+  options: Map<string, ts.TypeNode>,
+  sourceFile: ts.SourceFile,
+): Pick<ParsedModelHook, "timeout" | "onUnavailable"> {
+  const timeoutNode = options.get("timeout")
+  const timeout = timeoutNode ? parseNumericTypeArg(timeoutNode, sourceFile) : undefined
+  const unavailableNode = options.get("onUnavailable")
+  const onUnavailable = unavailableNode ? literalStringType(unavailableNode) : null
+  return {
+    ...(timeout !== undefined && { timeout }),
+    ...((onUnavailable === "reject" || onUnavailable === "log") && { onUnavailable }),
+  }
+}
+
+/** The options that mean something only on an after-hook. */
+function afterHookOptions(
+  options: Map<string, ts.TypeNode>,
+  place: HookPlace,
+): Pick<ParsedModelHook, "columns" | "rowsPerCall" | "waitForLargeSaves"> {
+  const columns = options.get("columns")
+  const rows = options.get("rowsPerCall")
+  const wait = options.get("waitForLargeSaves")
+  const allColumns = place.afterHook && columns !== undefined && literalStringType(columns) === "all"
+  const rowsPerCall = rows ? parseRowsPerCall(rows, place) : undefined
+  const waits = wait ? parseWaitForLargeSaves(wait, place) : true
+  return {
+    ...(allColumns && { columns: "all" as const }),
+    ...(rowsPerCall !== undefined && { rowsPerCall }),
+    ...(!waits && { waitForLargeSaves: false as const }),
+  }
+}
+
+/** A hook or validator entry; the after-hook options are read only for an after-hook, where they mean something. */
 function parseModelHookValue(
   node: ts.TypeNode,
   sourceFile: ts.SourceFile,
@@ -3156,38 +3222,10 @@ function parseModelHookValue(
   }
   if (!ts.isTypeLiteralNode(node)) return null
 
-  let fn: string | undefined
-  let timeout: number | undefined
-  let onUnavailable: "reject" | "log" | undefined
-  let allColumns = false
-  let rowsPerCall: number | undefined
-
-  for (const member of node.members) {
-    if (!ts.isPropertySignature(member) || !member.type) continue
-    const key = getPropertyName(member.name)
-    if (key === "function") {
-      const value = literalStringType(member.type)
-      if (value !== null && value.trim().length > 0) fn = value
-    } else if (key === "timeout") {
-      timeout = parseNumericTypeArg(member.type, sourceFile)
-    } else if (key === "onUnavailable") {
-      const value = literalStringType(member.type)
-      if (value === "reject" || value === "log") onUnavailable = value
-    } else if (key === "columns") {
-      allColumns = place.afterHook && literalStringType(member.type) === "all"
-    } else if (key === "rowsPerCall") {
-      rowsPerCall = parseRowsPerCall(member.type, place)
-    }
-  }
-
-  if (fn === undefined) return null
-  return {
-    function: fn,
-    ...(timeout !== undefined && { timeout }),
-    ...(onUnavailable !== undefined && { onUnavailable }),
-    ...(allColumns && { columns: "all" as const }),
-    ...(rowsPerCall !== undefined && { rowsPerCall }),
-  }
+  const options = hookOptionNodes(node)
+  const extras = { ...commonHookOptions(options, sourceFile), ...afterHookOptions(options, place) }
+  const fn = functionName(options.get("function"))
+  return fn === undefined ? null : { function: fn, ...extras }
 }
 
 /**
@@ -4591,13 +4629,16 @@ function resolveIndexedAccessRule(
 
 // ─── mcp declaration (app MCP, plan 3.2) ─────────────────────────────────────
 
-/** The members of a tuple type that are all string literals, else null. */
-function stringTuple(node: ts.TypeNode): string[] | null {
+/** A tuple type's members, each read with `read`, or null when it is no tuple or one cannot be read. */
+function readTuple<T extends string | number | boolean>(node: ts.TypeNode, read: (type: ts.TypeNode) => T | null): T[] | null {
   const tuple = ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.ReadonlyKeyword ? node.type : node
   if (!ts.isTupleTypeNode(tuple)) return null
-  const names = tuple.elements.map((el) => literalStringType(ts.isNamedTupleMember(el) ? el.type : el))
-  return names.every((name): name is string => name !== null) ? names : null
+  const values = tuple.elements.map((el) => read(ts.isNamedTupleMember(el) ? el.type : el))
+  return values.every((value): value is T => value !== null) ? values : null
 }
+
+/** The members of a tuple type that are all string literals, else null. */
+const stringTuple = (node: ts.TypeNode): string[] | null => readTuple(node, literalStringType)
 
 /** `fields: { only, describe }` of an `mcp` block, as written, and the settings in it that could not be read. */
 function parseMcpFields(node: ts.TypeNode): ParsedModelMcp {
@@ -5120,18 +5161,24 @@ function parseNamedBlock<TEntry>(
 
 // ─── emails declaration ──────────────────────────────────────────────────────
 
-/** `when: { field: literal }` as written, or null when any part of it is not a literal. */
-function literalRecord(node: ts.TypeNode, sourceFile: ts.SourceFile): Record<string, EmailValue> | null {
+/** An object type's members, each read with `read`, or null when any part of it cannot be read. */
+function readMembers<T>(node: ts.TypeNode, read: (type: ts.TypeNode) => T | null): Record<string, T> | null {
   if (!ts.isTypeLiteralNode(node)) return null
-  const out: Array<[string, EmailValue]> = []
+  const out: Array<[string, T]> = []
   for (const member of node.members) {
-    if (!ts.isPropertySignature(member) || !member.type) return null
-    const key = getPropertyName(member.name)
-    const value = parseDefaultLiteral(member.type, sourceFile)
-    if (key === null || value === undefined || value === null) return null
+    const key = ts.isPropertySignature(member) ? getPropertyName(member.name) : null
+    const value = ts.isPropertySignature(member) && member.type ? read(member.type) : null
+    if (key === null || value === null) return null
     out.push([key, value])
   }
   return Object.fromEntries(out)
+}
+
+/** `when: { status: "confirmed"; guests: { gt: 10 }; city: { in: ["Leeds", "York"] } }` as written. */
+function parseEmailWhen(node: ts.TypeNode, sourceFile: ts.SourceFile): Record<string, ParsedCondition> | null {
+  const literal = (type: ts.TypeNode): EmailValue | null => parseDefaultLiteral(type, sourceFile) ?? null
+  const check = (type: ts.TypeNode): EmailValue | EmailValue[] | null => literal(type) ?? readTuple(type, literal)
+  return readMembers<ParsedCondition>(node, (type) => literal(type) ?? readMembers(type, check))
 }
 
 /** Read one setting into `entry`. False when what was written is not what the setting takes. */
@@ -5142,9 +5189,14 @@ function readEmailSetting(entry: ParsedModelEmail, key: EmailKey, node: ts.TypeN
     return to !== null
   }
   if (key === "when") {
-    const when = literalRecord(node, sourceFile)
+    const when = parseEmailWhen(node, sourceFile)
     if (when !== null) entry.when = when
     return when !== null
+  }
+  if (key === "perAddressPerDay") {
+    const count = parseDefaultLiteral(node, sourceFile)
+    if (isNumber(count)) entry.perAddressPerDay = count
+    return isNumber(count)
   }
   const names = stringTuple(node)
   if (names !== null) entry[key] = names
