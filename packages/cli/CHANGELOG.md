@@ -15,6 +15,7 @@ Ships with schema engine v0.21.0, server v2.42.1 and Postgres 18-20.7.1.
 
 ### Bug Fixes
 
+* **deploy:** `deploy rollback`, `deploy status`, `deploy logs`, `site rebuild test` and `site rebuild resume` ignored `--env` and used the linked default environment. A rollback meant for staging could act on production. They now act on the environment you name.
 * **security:** a revoked app MCP key stops working within 10 seconds. It was 30.
 * **server:** `/admin/v1` now checks the service role key the same way in every mode. A script that calls it on a local stack must send `SERVICE_ROLE_KEY` from `.env` as the Bearer token.
 

@@ -133,8 +133,9 @@ A session is a short-lived access token and a refresh token.
 - Tabs of a site share the stored session. Signing out in one signs the others out. A tab keeps its own user when another tab signs in as someone else: while the store holds that other user, it neither saves its own session there nor clears theirs when it signs out. With a custom `storage`, another tab's sign-out is noticed at the next refresh.
 - An `initialSession` counts as a sign-in: where the store holds another user's session that expires sooner, it replaces it.
 - A custom `storage` that drops a session after saving it reads as a sign-out.
-- Refresh tokens rotate: each refresh issues a new one.
+- Refresh tokens rotate: each refresh issues a new one. The token just used keeps working until the new one is used, so an app that lost the answer to a refresh is not signed out. Sending it again returns the same new refresh token and a new access token. Any older token is refused, and using one ends the session.
 - `signOut()` ends every session the user has on the server, not just this device's, and clears it locally. `signOut({ scope: "local" })` ends only this session. `signOut({ scope: "others" })` ends every other one and keeps this one, and returns an `error` if the server could not be told.
+- Signing out stops refreshes at once, but an access token already issued keeps working on the data API until it expires, at most one hour. The API checks the token's signature and expiry, not the session. Where a request must stop the moment someone signs out, have your own code check the token with `/auth/v1/user` first, which refuses one from a session that has ended.
 
 A project that signs with a shared secret (`JWT_SECRET` alone, the default) has no public key to publish, so `/auth/v1/.well-known/jwks.json` answers `{"keys":[]}`. Do not share the secret with code that only needs to check a token: send the token to `/auth/v1/user` with the anon key, as `asUser` in [`@supatype/server`](/docs/server-client#functions) does. The auth server answers `200` only for a valid token of a session that is still signed in.
 
@@ -413,7 +414,7 @@ A user who wants to connect a script, or an agent that has no browser, can make 
 | --- | --- |
 | `POST /auth/v1/user/mcp-keys` | Makes a key from `{ "name": "...", "scopes": ["mcp:read"] }`. The answer holds the key, which starts with `stmcp_`. It is shown once and only a hash of it is stored |
 | `GET /auth/v1/user/mcp-keys` | Lists the user's keys, with each one's name, scopes, creation time and last use. Never the key itself |
-| `DELETE /auth/v1/user/mcp-keys/{id}` | Revokes a key. A revoked key can still be used for up to 30 seconds, because the MCP reuses a key's sign-in for that long, and then it stops. To cut a person off sooner, also sign them out of their other sessions |
+| `DELETE /auth/v1/user/mcp-keys/{id}` | Revokes a key. A revoked key can still be used for up to 10 seconds, because the MCP reuses a key's sign-in for that long, and then it stops. To cut a person off sooner, also sign them out of their other sessions |
 
 A key is sent as the bearer token to `/mcp/v1` and is valid nowhere else: the REST, storage and auth APIs refuse it. The agent acts as the user who made it, under your access rules, and its calls are logged with the key's id as the client. Deleting the user deletes their keys.
 

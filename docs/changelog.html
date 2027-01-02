@@ -128,6 +128,7 @@
     <p class="pre-release">2 January 2027</p>
     <ul>
       <li><strong>Very large saves no longer hold everything up.</strong> A save of more than 10 calls to an after hook waits in a queue in your own database, while other hooks, webhooks, emails and content rebuilds carry on. See <a href="/docs/schema/hooks#very-large-saves-wait-in-a-queue">Very large saves</a>.</li>
+      <li><strong>Deploy commands obey <code>--env</code>.</strong> <code>deploy rollback</code>, <code>deploy status</code>, <code>deploy logs</code> and <code>site rebuild</code> ignored it, so a rollback meant for staging could act on production. Upgrade before you roll back an environment.</li>
       <li>Later saves on the same table wait their turn, so older values do not arrive after newer ones. <code>waitForLargeSaves: false</code> lets them go straight out.</li>
       <li><code>supatype doctor</code> shows the large saves that are waiting.</li>
       <li>A revoked app MCP key stops working within 10 seconds. It was 30.</li>

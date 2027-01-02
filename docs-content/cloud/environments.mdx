@@ -18,6 +18,7 @@ Your live environment. Serves real user traffic, at `https://<project ref>.supat
 A separate stack for testing before production.
 
 - Own database and API host (`https://<project ref>-staging.supatype.io`)
+- Own static site, on the same host. See [Deploy to a specific environment](/docs/cloud/deploying#deploy-to-a-specific-environment)
 - Pauses after 24 hours without requests
 
 ### Preview
@@ -27,6 +28,7 @@ A short-lived stack for pull requests or feature branches.
 - Expires 7 days after it is created, and is then deleted; a project has one preview environment at
   a time
 - Fresh database; its own URL (`https://<project ref>-preview.supatype.io`)
+- Own static site, on that URL
 
 A preview is billed by the hour. It costs 0.01344 an hour (the same number in pounds, dollars and
 euros) for every hour it exists, awake or asleep, up to 2.27 for its full 7 days. A part of an hour
