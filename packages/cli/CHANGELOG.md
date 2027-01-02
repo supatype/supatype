@@ -3,6 +3,24 @@
 There is no 0.4, 0.5 or 0.6 release: this package went from 0.3.6 straight to 0.7.0, on npm and as git tags, so
 no entries are missing from this file.
 
+## 0.39.0 (2027-01-01)
+
+Ships with schema engine v0.21.0, server v2.41.0 and Postgres 18-20.7.1.
+
+### Features
+
+* **emails:** the emails a model declares can now be sent, through the project's own mail account. Sending is off until you turn it on. On a self-hosted stack set `SUPATYPE_MAILER_RECORD_EMAILS=true` in `.env`. While it is off each email is recorded and not sent, then or later. Push once after you upgrade: that makes the `email` schema that holds designs and what was sent.
+* **emails:** an email needs a published design. The server's admin API saves, publishes and restores designs. Studio has no page for them yet.
+* **emails:** `when` takes the checks `neq`, `gt`, `lt`, `in` and `empty` as well as a plain value. Every check must be true.
+* **emails:** `perAddressPerDay` sets how many times one address may get an email in a day. Left out, it is 5 for a field and has no limit for `env(NAME)`.
+* **emails:** a project sends at most 100 an hour. The rest wait and go out as the hour frees up. `SUPATYPE_EMAILS_PER_HOUR` changes it.
+
+### Bug Fixes
+
+* **schema:** a negative number in a schema type was read as nothing, so `Default<Int, -5>` was dropped without a word. A project that has one gets that default on its next push.
+* **versions:** scheduling a version now gives the same answer as publishing it, and a due schedule is skipped when the record's owner or tenant has changed.
+* **security:** a trigger that checks who is calling now reads the role from the caller's token.
+
 ## 0.38.1 (2027-01-01)
 
 Ships with schema engine v0.20.3, server v2.40.1 and Postgres 18-20.7.1.

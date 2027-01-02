@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.38.1 (released 2027-01-01). Engine v0.20.3, server v2.40.1, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.39.0 (released 2027-01-01). Engine v0.21.0, server v2.41.0, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9530,9 +9530,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.38.1` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
-| Schema engine | `v0.20.3` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.40.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| CLI and npm packages | `0.39.0` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| Schema engine | `v0.21.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
+| Server | `v2.41.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9648,6 +9648,17 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.39.0
+
+1 January 2027
+
+- **Declared emails can be sent.** The emails a model declares go out through your project's own mail account. Sending is off until you turn it on. On a self-hosted stack set `SUPATYPE_MAILER_RECORD_EMAILS=true`. See [Emails](https://supatype.com/docs/schema#emails).
+- An email needs a published design, set through the server's admin API. Studio has no page for them yet.
+- An email's `when` takes the checks `neq`, `gt`, `lt`, `in` and `empty`.
+- `perAddressPerDay` sets how many times one address may get an email in a day. A project sends at most 100 an hour, and the rest wait.
+- A negative default such as `Default<Int, -5>` was dropped. It is now applied on your next push.
+- Scheduling a version gives the same answer as publishing it.
 
 ### 0.38.1
 
