@@ -1,6 +1,6 @@
 # Supatype: full context for language models
 
-Docs version: Supatype 0.39.0 (released 2027-01-01). Engine v0.21.0, server v2.41.0, Postgres 18-20.7.1, Deno 2.9.8.
+Docs version: Supatype 0.40.0 (released 2027-01-02). Engine v0.21.0, server v2.42.1, Postgres 18-20.7.1, Deno 2.9.8.
 
 > Zero drift: one set of TypeScript types runs the whole stack, database to component. One schema derives the Postgres tables, migrations, row-level security, REST and GraphQL APIs, auth, storage, realtime, Studio editing views and the typed client. Self-hostable. SDKs MIT, CLI and services Apache 2.0, API server MIT, Postgres image PostgreSQL License, schema engine source-available under BSL 1.1.
 
@@ -9530,9 +9530,9 @@ A release is one number for the CLI and every `@supatype/*` package. The engine,
 
 | Component | Version | What it is |
 | --- | --- | --- |
-| CLI and npm packages | `0.39.0` | The latest release, 2027-01-01. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
+| CLI and npm packages | `0.40.0` | The latest release, 2027-01-02. The published `@supatype/*` packages, such as `@supatype/client` and `@supatype/react`, carry the same number |
 | Schema engine | `v0.21.0` | Parses the schema, plans and applies a push (`supatype/schema-engine`) |
-| Server | `v2.41.0` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
+| Server | `v2.42.1` | The Supatype server: the API, auth and the services behind it (`supatype/server`) |
 | Postgres | `18-20.7.1` | The database image, with its extensions (`supatype/postgres`) |
 | Deno | `2.9.8` | The runtime for functions and hooks |
 
@@ -9648,6 +9648,16 @@ We want you to be able to read the code that changes your database, run it where
 Source: https://supatype.com/changelog
 
 What changed in each Supatype release, in short. Every pull request is listed on [GitHub releases](https://github.com/supatype/supatype/releases).
+
+### 0.40.0
+
+2 January 2027
+
+- **Very large saves no longer hold everything up.** A save of more than 10 calls to an after hook waits in a queue in your own database, while other hooks, webhooks, emails and content rebuilds carry on. See [Very large saves](https://supatype.com/docs/schema/hooks#very-large-saves-wait-in-a-queue).
+- Later saves on the same table wait their turn, so older values do not arrive after newer ones. `waitForLargeSaves: false` lets them go straight out.
+- `supatype doctor` shows the large saves that are waiting.
+- A revoked app MCP key stops working within 10 seconds. It was 30.
+- On a local stack, a script that calls `/admin/v1` must send the service role key from `.env`.
 
 ### 0.39.0
 

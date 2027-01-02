@@ -5,8 +5,15 @@
   <link href="https://supatype.com/changelog.xml" rel="self" />
   <link href="https://supatype.com/changelog" />
   <id>https://www.supatype.com/changelog.html</id>
-  <updated>2027-01-01T21:30:00Z</updated>
+  <updated>2027-01-02T12:00:00Z</updated>
   <author><name>Supatype Ltd</name></author>
+  <entry>
+    <title>Supatype 0.40.0</title>
+    <link href="https://supatype.com/changelog#v0-40-0" />
+    <id>https://www.supatype.com/changelog.html#v0-40-0</id>
+    <updated>2027-01-02T12:00:00Z</updated>
+    <summary>Very large saves to an after hook wait in a queue, so other hooks, webhooks and emails carry on. waitForLargeSaves lets later saves skip the wait.</summary>
+  </entry>
   <entry>
     <title>Supatype 0.39.0</title>
     <link href="https://supatype.com/changelog#v0-39-0" />
